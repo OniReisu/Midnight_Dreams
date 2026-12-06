@@ -144,6 +144,50 @@
                     </Grid>
                 </Border>
 
+                <!-- 2b-2. Run every ultra at reset? (runs the ultra script before each squad's own script) -->
+                <Border Background="{DynamicResource SkuaSurfaceBrush}"
+                        BorderBrush="{DynamicResource SkuaBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="10,6">
+                    <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" ColumnSpacing="12" VerticalAlignment="Center">
+                        <CheckBox Grid.Column="0"
+                                  IsChecked="{Binding RunUltrasFirst}"
+                                  IsEnabled="{Binding !IsRunning}"
+                                  Content="Run every ultra at reset?"
+                                  FontSize="11"
+                                  FontWeight="Bold"
+                                  ToolTip.Tip="Before each squad's own script, every account runs the ultra script first. It only runs the ultras the accounts have not completed yet (daily/weekly progress resets by itself), then the squad's script (e.g. a farmer) starts." />
+                        <CheckBox Grid.Column="1"
+                                  IsChecked="{Binding RunDailyUltras}"
+                                  IsEnabled="{Binding RunUltrasFirst}"
+                                  Content="Daily"
+                                  FontSize="11" />
+                        <CheckBox Grid.Column="2"
+                                  IsChecked="{Binding RunWeeklyUltras}"
+                                  IsEnabled="{Binding RunUltrasFirst}"
+                                  Content="Weekly"
+                                  FontSize="11" />
+                        <TextBlock Grid.Column="3"
+                                   Text="{Binding UltraScriptDisplayName}"
+                                   IsEnabled="{Binding RunUltrasFirst}"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource SkuaMutedTextBrush}"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" />
+                        <Button Grid.Column="4" Classes="skua-button" Padding="10,4"
+                                IsEnabled="{Binding RunUltrasFirst}"
+                                Command="{Binding BrowseUltraScriptCommand}">
+                            <TextBlock Text="Browse" FontSize="11" />
+                        </Button>
+                        <Button Grid.Column="5" Classes="skua-button" Padding="10,4"
+                                IsEnabled="{Binding RunUltrasFirst}"
+                                Command="{Binding ClearUltraScriptCommand}">
+                            <TextBlock Text="Default" FontSize="11" />
+                        </Button>
+                    </Grid>
+                </Border>
+
                 <!-- 2c. Squads & Member List (Full Width, Crisp Card) -->
                 <Border Background="{DynamicResource SkuaSurfaceBrush}"
                         BorderBrush="{DynamicResource SkuaBorderBrush}"

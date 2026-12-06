@@ -343,6 +343,51 @@ public partial class ArmyQueueViewModel : ObservableRecipient
     [ObservableProperty]
     private int _timeoutMinutes = 30;
 
+    // "Run every ultra at reset?": each squad first runs the ultra script (only what the accounts have not
+    // completed yet), then continues with the squad's own script (e.g. a farmer).
+    [ObservableProperty]
+    private bool _runUltrasFirst;
+
+    [ObservableProperty]
+    private bool _runDailyUltras = true;
+
+    [ObservableProperty]
+    private bool _runWeeklyUltras = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UltraScriptDisplayName))]
+    private string? _ultraScriptPath;
+
+    private const string DefaultUltraScriptRelative = @"NachtsUltras\0AllUltras_LW.cs";
+
+    public string UltraScriptDisplayName => string.IsNullOrWhiteSpace(UltraScriptPath)
+        ? "NachtsUltras\\0AllUltras_LW.cs (default)"
+        : Path.GetFileName(UltraScriptPath);
+
+    partial void OnRunUltrasFirstChanged(bool value) => AutoSave();
+
+    partial void OnRunDailyUltrasChanged(bool value) => AutoSave();
+
+    partial void OnRunWeeklyUltrasChanged(bool value) => AutoSave();
+
+    partial void OnUltraScriptPathChanged(string? value) => AutoSave();
+
+    private string ResolveUltraScriptPath() =>
+        !string.IsNullOrWhiteSpace(UltraScriptPath)
+            ? UltraScriptPath
+            : Path.Combine(ClientFileSources.SkuaScriptsDIR, DefaultUltraScriptRelative);
+
+    [RelayCommand]
+    private void BrowseUltraScript()
+    {
+        string? script = _fileService.OpenFile(ClientFileSources.SkuaScriptsDIR, "Script Files (*.cs)|*.cs|All Files (*.*)|*.*");
+        if (!string.IsNullOrWhiteSpace(script))
+            UltraScriptPath = script;
+    }
+
+    [RelayCommand]
+    private void ClearUltraScript() => UltraScriptPath = null;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanPause))]
     [NotifyPropertyChangedFor(nameof(CanResume))]
@@ -675,6 +720,22 @@ public partial class ArmyQueueViewModel : ObservableRecipient
             return;
         }
 
+        if (RunUltrasFirst)
+        {
+            if (!RunDailyUltras && !RunWeeklyUltras)
+            {
+                _dialogService.ShowMessageBox("\"Run every ultra at reset?\" is on, but neither Daily nor Weekly is ticked. Tick at least one, or turn the option off.", "Nothing To Run");
+                return;
+            }
+
+            string ultraScript = ResolveUltraScriptPath();
+            if (!File.Exists(ultraScript))
+            {
+                _dialogService.ShowMessageBox($"The ultra script was not found:\n{ultraScript}\n\nPick it with Browse in the \"Run every ultra at reset?\" row.", "Ultra Script Missing");
+                return;
+            }
+        }
+
         IsRunning = true;
         _queueCts = new CancellationTokenSource();
         CancellationToken token = _queueCts.Token;
@@ -760,6 +821,84 @@ public partial class ArmyQueueViewModel : ObservableRecipient
         }
     }
 
+    private static readonly string[] DailyUltraOptionNames =
+        { "RunUltraEzrajal", "RunUltraWarden", "RunUltraEngineer", "RunUltraTyndarius" };
+
+    private static readonly string[] WeeklyUltraOptionNames =
+        { "RunChampionDrakath", "RunUltraDrago", "RunUltraNulgath", "RunUltraDage", "RunUltraDarkon", "RunUltraGramiel", "RunUltraSpeaker" };
+
+    /// <summary>
+    /// Writes a copy of the ultra script's saved options (options\&lt;script&gt;.cfg) with the Daily/Weekly toggles applied,
+    /// and returns its storage name for <c>--script-options-storage</c>. The user's own settings (roster, room, compositions,
+    /// carry mode) are kept; only what makes the run unattended and reset-aware is forced:
+    /// the options window is skipped and already-completed ultras are skipped.
+    /// Assumes the script's options storage is its file name (true for NachtsUltras\0AllUltras_LW.cs).
+    /// </summary>
+    private string PrepareUltraOptionsStorage(string ultraScript)
+    {
+        string baseName = Path.GetFileNameWithoutExtension(ultraScript);
+        string storage = $"ArmyQueue_UltrasFirst_{Regex.Replace(baseName, @"[^\w\.-]", "_")}";
+        Directory.CreateDirectory(ClientFileSources.SkuaOptionsDIR);
+        string source = Path.Combine(ClientFileSources.SkuaOptionsDIR, baseName + ".cfg");
+        string target = Path.Combine(ClientFileSources.SkuaOptionsDIR, storage + ".cfg");
+
+        // Option lines are "Category:Name=Value" (Category is the script's option-list field name).
+        Dictionary<string, string> overrides = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Setup:SkipOption"] = "True",
+            ["Setup:SkipCompletedUltras"] = "True",
+        };
+        foreach (string name in DailyUltraOptionNames)
+            overrides[$"Daily_Ultras:{name}"] = RunDailyUltras ? "True" : "False";
+        foreach (string name in WeeklyUltraOptionNames)
+            overrides[$"Weekly_Ultras:{name}"] = RunWeeklyUltras ? "True" : "False";
+
+        List<string> lines = File.Exists(source) ? File.ReadAllLines(source).ToList() : new List<string>();
+        HashSet<string> written = new(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < lines.Count; i++)
+        {
+            int eq = lines[i].IndexOf('=');
+            if (eq <= 0)
+                continue;
+            string key = lines[i].Substring(0, eq).Trim();
+            if (overrides.TryGetValue(key, out string? value))
+            {
+                lines[i] = $"{key}={value}";
+                written.Add(key);
+            }
+        }
+        foreach (KeyValuePair<string, string> kv in overrides)
+        {
+            if (!written.Contains(kv.Key))
+                lines.Add($"{kv.Key}={kv.Value}");
+        }
+
+        File.WriteAllLines(target, lines);
+        return storage;
+    }
+
+    private static bool SquadHasOwnScript(ArmyQueueStepViewModel step) =>
+        !string.IsNullOrWhiteSpace(step.StepScriptPath) || step.Members.Any(m => !string.IsNullOrWhiteSpace(m.ScriptPath));
+
+    private static bool SamePath(string? a, string? b)
+    {
+        if (string.IsNullOrWhiteSpace(a) || string.IsNullOrWhiteSpace(b))
+            return false;
+        try
+        {
+            return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    // True when every account of the squad already runs this script (so a pre-step would only run it twice).
+    private static bool SquadOnlyRunsScript(ArmyQueueStepViewModel step, string script) =>
+        step.Members.Count > 0
+        && step.Members.All(m => SamePath(!string.IsNullOrWhiteSpace(m.ScriptPath) ? m.ScriptPath : step.StepScriptPath, script));
+
     private async Task RunQueueAsync(CancellationToken token)
     {
         int totalSteps = Steps.Count;
@@ -785,83 +924,35 @@ public partial class ArmyQueueViewModel : ObservableRecipient
             currentStep.StepStatus = "Running";
             StatusText = $"Running Squad {ActiveStepIndex}/{totalSteps}: '{currentStep.Name}' ({currentStep.Members.Count} accounts)...";
 
-            List<Process> activeProcesses = new();
-            Dictionary<int, ArmyQueueMemberViewModel> pidToMember = new();
-
-            // 1. Launch all members of the squad with staggered delay
-            foreach (ArmyQueueMemberViewModel member in currentStep.Members)
+            // "Run every ultra at reset?": first run the ultra script (it skips what is already completed),
+            // then the squad's own script. Validated in StartQueue.
+            bool ranUltras = false;
+            if (RunUltrasFirst)
             {
-                token.ThrowIfCancellationRequested();
-
-                IAccountItemViewModel? acc = _accountManager.Accounts.FirstOrDefault(
-                    a => a.Username.Equals(member.Username, StringComparison.OrdinalIgnoreCase));
-
-                if (acc is null)
+                string ultraScript = ResolveUltraScriptPath();
+                if (!SquadOnlyRunsScript(currentStep, ultraScript))
                 {
-                    member.RuntimeStatus = "Account Missing";
-                    continue;
-                }
-
-                member.RuntimeStatus = "Launching...";
-                string targetScript = !string.IsNullOrWhiteSpace(member.ScriptPath)
-                    ? member.ScriptPath
-                    : (currentStep.StepScriptPath ?? string.Empty);
-
-                string? optionsStorage = null;
-                if (!string.IsNullOrWhiteSpace(targetScript))
-                {
-                    optionsStorage = !string.IsNullOrWhiteSpace(member.ScriptPath)
-                        ? GetMemberStorageName(currentStep, member)
-                        : GetStepStorageName(currentStep);
-                }
-
-                Process? proc = LaunchMemberProcess(acc, targetScript, optionsStorage);
-                if (proc != null)
-                {
-                    member.ProcessId = proc.Id;
-                    member.RuntimeStatus = "Running";
-                    activeProcesses.Add(proc);
-                    pidToMember[proc.Id] = member;
-                }
-                else
-                {
-                    member.RuntimeStatus = "Launch Failed";
-                }
-
-                if (DelayBetweenLaunchesSeconds > 0 && member != currentStep.Members.Last())
-                {
-                    await Task.Delay(DelayBetweenLaunchesSeconds * 1000, token);
+                    string ultraStorage = PrepareUltraOptionsStorage(ultraScript);
+                    await RunSquadPhaseAsync(currentStep, i, totalSteps, "ultras", ultraScript, ultraStorage, token);
+                    ranUltras = true;
                 }
             }
 
-            // 2. Monitor processes until all accounts finish naturally (no time limit)
-            DateTime startTime = DateTime.UtcNow;
-
-            while (activeProcesses.Any(p => !p.HasExited))
+            // A squad with no script of its own (queue used only to run the ultras) is done after the ultras.
+            if (!ranUltras || SquadHasOwnScript(currentStep))
             {
-                token.ThrowIfCancellationRequested();
-
-                int completedCount = activeProcesses.Count(p => p.HasExited);
-                int totalCount = activeProcesses.Count;
-                TimeSpan elapsed = DateTime.UtcNow - startTime;
-
-                foreach (Process p in activeProcesses)
+                if (ranUltras)
                 {
-                    if (p.HasExited && pidToMember.TryGetValue(p.Id, out ArmyQueueMemberViewModel? m))
+                    // Same ghost-session cooldown as between squads, before the accounts log in again.
+                    for (int c = Math.Max(1, DelayBetweenStepsSeconds); c > 0; c--)
                     {
-                        if (m.RuntimeStatus == "Running")
-                            m.RuntimeStatus = "Finished";
+                        token.ThrowIfCancellationRequested();
+                        StatusText = $"Squad '{currentStep.Name}' ultras done. Waiting {c}s before its script...";
+                        await Task.Delay(1000, token);
                     }
                 }
 
-                string elapsedStr = elapsed.TotalHours >= 1
-                    ? $"{(int)elapsed.TotalHours}h {elapsed.Minutes:D2}m"
-                    : $"{elapsed.Minutes}m {elapsed.Seconds:D2}s";
-
-                StatusText = $"Squad {ActiveStepIndex}/{totalSteps} '{currentStep.Name}': {completedCount}/{totalCount} accounts finished (Runtime: {elapsedStr})";
-                ProgressValue = ((i * 100.0) / totalSteps) + ((completedCount * 100.0) / (totalSteps * Math.Max(1, totalCount)));
-
-                await Task.Delay(1000, token);
+                await RunSquadPhaseAsync(currentStep, i, totalSteps, null, null, null, token);
             }
 
             currentStep.StepStatus = "Completed";
@@ -920,6 +1011,111 @@ public partial class ArmyQueueViewModel : ObservableRecipient
         StatusText = "All Army Queue squads completed successfully!";
         ProgressValue = 100;
         _dialogService.ShowMessageBox("All scheduled Army Queue squads have completed their runs!", "Army Queue Finished");
+    }
+
+    /// <summary>
+    /// Launches every account of one squad and waits until all of them exited.
+    /// With <paramref name="scriptOverride"/> every account runs that script (the ultra pre-step) with
+    /// <paramref name="storageOverride"/> as its options storage; otherwise each account runs its own/the squad's script.
+    /// </summary>
+    private async Task RunSquadPhaseAsync(
+        ArmyQueueStepViewModel currentStep,
+        int stepIndex,
+        int totalSteps,
+        string? phaseLabel,
+        string? scriptOverride,
+        string? storageOverride,
+        CancellationToken token)
+    {
+        string phaseText = string.IsNullOrEmpty(phaseLabel) ? string.Empty : $" [{phaseLabel}]";
+        List<Process> activeProcesses = new();
+        Dictionary<int, ArmyQueueMemberViewModel> pidToMember = new();
+
+        // 1. Launch all members of the squad with staggered delay
+        foreach (ArmyQueueMemberViewModel member in currentStep.Members)
+        {
+            token.ThrowIfCancellationRequested();
+
+            IAccountItemViewModel? acc = _accountManager.Accounts.FirstOrDefault(
+                a => a.Username.Equals(member.Username, StringComparison.OrdinalIgnoreCase));
+
+            if (acc is null)
+            {
+                member.RuntimeStatus = "Account Missing";
+                continue;
+            }
+
+            member.RuntimeStatus = "Launching...";
+            string targetScript;
+            string? optionsStorage = null;
+            if (scriptOverride != null)
+            {
+                // Ultra pre-step: every account runs the same script with the derived options storage.
+                targetScript = scriptOverride;
+                optionsStorage = storageOverride;
+            }
+            else
+            {
+                targetScript = !string.IsNullOrWhiteSpace(member.ScriptPath)
+                    ? member.ScriptPath
+                    : (currentStep.StepScriptPath ?? string.Empty);
+
+                if (!string.IsNullOrWhiteSpace(targetScript))
+                {
+                    optionsStorage = !string.IsNullOrWhiteSpace(member.ScriptPath)
+                        ? GetMemberStorageName(currentStep, member)
+                        : GetStepStorageName(currentStep);
+                }
+            }
+
+            Process? proc = LaunchMemberProcess(acc, targetScript, optionsStorage);
+            if (proc != null)
+            {
+                member.ProcessId = proc.Id;
+                member.RuntimeStatus = "Running";
+                activeProcesses.Add(proc);
+                pidToMember[proc.Id] = member;
+            }
+            else
+            {
+                member.RuntimeStatus = "Launch Failed";
+            }
+
+            if (DelayBetweenLaunchesSeconds > 0 && member != currentStep.Members.Last())
+            {
+                await Task.Delay(DelayBetweenLaunchesSeconds * 1000, token);
+            }
+        }
+
+        // 2. Monitor processes until all accounts finish naturally (no time limit)
+        DateTime startTime = DateTime.UtcNow;
+
+        while (activeProcesses.Any(p => !p.HasExited))
+        {
+            token.ThrowIfCancellationRequested();
+
+            int completedCount = activeProcesses.Count(p => p.HasExited);
+            int totalCount = activeProcesses.Count;
+            TimeSpan elapsed = DateTime.UtcNow - startTime;
+
+            foreach (Process p in activeProcesses)
+            {
+                if (p.HasExited && pidToMember.TryGetValue(p.Id, out ArmyQueueMemberViewModel? m))
+                {
+                    if (m.RuntimeStatus == "Running")
+                        m.RuntimeStatus = "Finished";
+                }
+            }
+
+            string elapsedStr = elapsed.TotalHours >= 1
+                ? $"{(int)elapsed.TotalHours}h {elapsed.Minutes:D2}m"
+                : $"{elapsed.Minutes}m {elapsed.Seconds:D2}s";
+
+            StatusText = $"Squad {ActiveStepIndex}/{totalSteps} '{currentStep.Name}'{phaseText}: {completedCount}/{totalCount} accounts finished (Runtime: {elapsedStr})";
+            ProgressValue = ((stepIndex * 100.0) / totalSteps) + ((completedCount * 100.0) / (totalSteps * Math.Max(1, totalCount)));
+
+            await Task.Delay(1000, token);
+        }
     }
 
     private Process? LaunchMemberProcess(IAccountItemViewModel acc, string scriptPath, string? optionsStorage = null)
@@ -1001,6 +1197,10 @@ public partial class ArmyQueueViewModel : ObservableRecipient
                 DelayBetweenStepsSeconds = DelayBetweenStepsSeconds,
                 DelayBetweenLaunchesSeconds = DelayBetweenLaunchesSeconds,
                 TimeoutMinutes = TimeoutMinutes,
+                RunUltrasFirst = RunUltrasFirst,
+                RunDailyUltras = RunDailyUltras,
+                RunWeeklyUltras = RunWeeklyUltras,
+                UltraScriptPath = UltraScriptPath,
                 Steps = Steps.Select(s => new ArmyQueueStep
                 {
                     Name = s.Name,
@@ -1061,6 +1261,11 @@ public partial class ArmyQueueViewModel : ObservableRecipient
                 AttachStepEvents(stepVm);
                 Steps.Add(stepVm);
             }
+
+            RunUltrasFirst = config.RunUltrasFirst;
+            RunDailyUltras = config.RunDailyUltras;
+            RunWeeklyUltras = config.RunWeeklyUltras;
+            UltraScriptPath = config.UltraScriptPath;
 
             SelectedStep = Steps.FirstOrDefault();
             StatusText = $"Loaded preset '{config.Name}'.";
@@ -1178,6 +1383,10 @@ public partial class ArmyQueueViewModel : ObservableRecipient
                 Name = string.IsNullOrWhiteSpace(QueueName) ? "Daily Ultras" : QueueName.Trim(),
                 DelayBetweenStepsSeconds = DelayBetweenStepsSeconds,
                 DelayBetweenLaunchesSeconds = DelayBetweenLaunchesSeconds,
+                RunUltrasFirst = RunUltrasFirst,
+                RunDailyUltras = RunDailyUltras,
+                RunWeeklyUltras = RunWeeklyUltras,
+                UltraScriptPath = UltraScriptPath,
                 Steps = Steps.Select(s => new ArmyQueueStep
                 {
                     Name = s.Name,
@@ -1227,6 +1436,11 @@ public partial class ArmyQueueViewModel : ObservableRecipient
                         AttachStepEvents(stepVm);
                         Steps.Add(stepVm);
                     }
+                    // Set after the squads are in place: each setter auto-saves the whole queue.
+                    RunUltrasFirst = config.RunUltrasFirst;
+                    RunDailyUltras = config.RunDailyUltras;
+                    RunWeeklyUltras = config.RunWeeklyUltras;
+                    UltraScriptPath = config.UltraScriptPath;
                     SelectedStep = Steps.FirstOrDefault();
                     return;
                 }
