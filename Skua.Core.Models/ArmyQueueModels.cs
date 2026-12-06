@@ -18,6 +18,20 @@ public class ArmyQueueConfig
 
     [JsonPropertyName("TimeoutMinutes")]
     public int TimeoutMinutes { get; set; } = 30;
+
+    /// <summary>"Run every ultra at reset?": before each squad's own script, run the ultra script first.</summary>
+    [JsonPropertyName("RunUltrasFirst")]
+    public bool RunUltrasFirst { get; set; }
+
+    [JsonPropertyName("RunDailyUltras")]
+    public bool RunDailyUltras { get; set; } = true;
+
+    [JsonPropertyName("RunWeeklyUltras")]
+    public bool RunWeeklyUltras { get; set; } = true;
+
+    /// <summary>Ultra script to run first; null/empty means NachtsUltras\0AllUltras_LW.cs in the scripts folder.</summary>
+    [JsonPropertyName("UltraScriptPath")]
+    public string? UltraScriptPath { get; set; }
 }
 
 public class ArmyQueueStep
