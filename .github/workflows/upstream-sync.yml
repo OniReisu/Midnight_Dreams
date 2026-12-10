@@ -1,0 +1,52 @@
+name: Upstream Sync
+on:
+  schedule:
+    - cron: '17 7 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Configure Git identity
+        run: |
+          git config user.name "upstream-sync-bot"
+          git config user.email "upstream-sync-bot@users.noreply.github.com"
+      - name: Fetch main and upstream
+        run: |
+          git remote add upstream https://github.com/NinjaXz/VibeSkua.git
+          git fetch origin +refs/heads/main:refs/remotes/origin/main
+          git fetch upstream +refs/heads/main:refs/remotes/upstream/main
+      - name: Merge into review branch
+        run: |
+          if git ls-remote --exit-code --heads origin upstream-sync >/dev/null 2>&1; then
+            git fetch origin +refs/heads/upstream-sync:refs/remotes/origin/upstream-sync
+            git switch -C upstream-sync origin/upstream-sync
+          else
+            git switch -c upstream-sync origin/main
+          fi
+          git merge --no-edit origin/main
+          git merge --no-edit upstream/main
+      - name: Rebrand
+        run: python3 tools/rebrand.py --apply
+      - name: Push review branch if it changed
+        shell: bash
+        run: |
+          git add -u
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: rebrand upstream sync [skip ci]"
+          fi
+          if git show-ref --verify --quiet refs/remotes/origin/upstream-sync && \
+             [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/upstream-sync)" ]; then
+            echo "upstream-sync is already current"
+            exit 0
+          fi
+          git push origin HEAD:refs/heads/upstream-sync
