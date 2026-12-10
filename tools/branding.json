@@ -1,0 +1,64 @@
+{
+  "_readme": "Rules run in order on every tracked text file. 'regex' rules use Python regex. Lines matching skipLines are left alone EXCEPT by rules marked \"even_in_skipped\": true. Edit 'identifier' and 'display' to change the brand.",
+  "identifier": "Nachtua",
+  "display": "Nachtua",
+  "rules": [
+    {
+      "regex": "OniReisu/(?i:vibeskua)",
+      "to": "OniReisu/Midnight_Dreams",
+      "even_in_skipped": true
+    },
+    {
+      "regex": "(?<=-u )VibeSkua",
+      "to": "{identifier}"
+    },
+    {
+      "regex": "(?<![\\w.\\\\])\"VibeSkua\"",
+      "to": "\"{display}\""
+    },
+    {
+      "regex": "Vibe Skua",
+      "to": "{display}"
+    },
+    {
+      "regex": "VibeSkua(?=['’ \\-✦:,)!?]|$)",
+      "to": "{display}"
+    },
+    {
+      "regex": "(?<= )VibeSkua(?=\")",
+      "to": "{display}"
+    },
+    {
+      "regex": "(?<![A-Za-z])VibeSkua(?![A-Za-z])",
+      "to": "{identifier}"
+    }
+  ],
+  "skipLines": [
+    "github\\.com/",
+    "raw\\.githubusercontent",
+    "Path\\.Combine",
+    "ApplicationData",
+    "%APPDATA%|%LOCALAPPDATA%|%TEMP%",
+    "[Gg]lobal\\\\",
+    "^\\s*\"VibeSkua\"[,)]*;?\\s*$",
+    "NinjaXz/|wtffidy/|auqw/"
+  ],
+  "skipPaths": [
+    ".git/",
+    "/bin/",
+    "/obj/",
+    "node_modules/",
+    ".png",
+    ".jpg",
+    ".ico",
+    ".apk",
+    ".dll",
+    ".exe",
+    ".zip",
+    ".swf",
+    ".woff",
+    ".ttf",
+    "branding.json",
+    "rebrand.py"
+  ]
+}
