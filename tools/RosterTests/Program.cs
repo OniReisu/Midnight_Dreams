@@ -82,6 +82,7 @@ namespace Skua.Core.Services
     // Tests exercise production persistence with a temporary root only.
     internal static class ClientFileSources
     {
+        internal static string GlobalName(string name)=>name+Path.GetFileName(SkuaDIR);
         internal static string SkuaDIR="";
         internal static string SkuaSettingsDIR=>Path.Combine(SkuaDIR,"Skua.settings.json");
         internal static string AssemblyVersion=>"test-version";

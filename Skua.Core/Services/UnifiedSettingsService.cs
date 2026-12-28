@@ -25,7 +25,7 @@ public class UnifiedSettingsService
 
         Directory.CreateDirectory(ClientFileSources.SkuaDIR);
 
-        _fileMutex = new Mutex(false, @"Global\VibeSkua.Settings.IO");
+        _fileMutex = new Mutex(false, ClientFileSources.GlobalName("VibeSkua.Settings.IO"));
     }
 
     public void Initialize(AppRole role)
@@ -202,6 +202,9 @@ public class UnifiedSettingsService
     // One transaction across every Manager and game client. Locking just the
     // final rename let old processes replace the entire roster on an unrelated edit.
     private bool _seenFile;
+    private string? _lastSavedJson;
+    private string? _lastGeneration;
+    private static string GenerationFile => ClientFileSources.SkuaSettingsDIR + ".generation";
     private HashSet<string> _knownNames = new(StringComparer.OrdinalIgnoreCase);
     private void RememberRoster()
     {
@@ -216,7 +219,17 @@ public class UnifiedSettingsService
             return SettingsRoot.CreateDefaults();
         }
         _seenFile = true;
-        return ReadSettingsFile() ?? throw new InvalidDataException("No settings object.");
+        try { return ReadSettingsFile() ?? throw new InvalidDataException("No settings object."); }
+        catch (System.Text.Json.JsonException) when (_lastSavedJson != null && _lastGeneration != null &&
+            File.ReadAllText(GenerationFile) == _lastGeneration)
+        {
+            // Only the last successful writer can recover its own committed snapshot.
+            // Keep damaged bytes before any replacement. Never recover from defaults.
+            var path = ClientFileSources.SkuaSettingsDIR;
+            File.Copy(path, path + ".corrupt-" + Guid.NewGuid().ToString("N"), false);
+            return JsonSerializer.Deserialize<SettingsRoot>(_lastSavedJson, GetJsonOptions())
+                ?? throw new InvalidDataException("Invalid recovery snapshot.");
+        }
     }
 
     private Dictionary<string, AccountData> MergeAccounts(
@@ -717,16 +730,27 @@ public class UnifiedSettingsService
 
             JsonSerializerOptions options = GetJsonOptions();
             string json = JsonSerializer.Serialize(_root, options);
-            File.WriteAllText(tempFile, json);
+            var generation = Guid.NewGuid().ToString("N");
+            try
+            {
+                File.WriteAllText(tempFile, json);
+                File.WriteAllText(GenerationFile, generation);
 
-            // Replace the destination directly so a failed write does not delete the last good settings file.
-            RetryFileAccess(() => { File.Move(tempFile, ClientFileSources.SkuaSettingsDIR, overwrite: true); return true; });
-            _seenFile = true;
+                RetryFileAccess(() => { File.Move(tempFile, ClientFileSources.SkuaSettingsDIR, overwrite: true); return true; });
+                _lastSavedJson = json;
+                _lastGeneration = generation;
+                _seenFile = true;
+            }
+            catch
+            {
+                try { File.Delete(tempFile); } catch { }
+                throw;
+            }
 
             // Signal cross-process settings change event
             try
             {
-                using EventWaitHandle notifyEvent = new(false, EventResetMode.AutoReset, @"Global\VibeSkua.Settings.Changed");
+                using EventWaitHandle notifyEvent = new(false, EventResetMode.AutoReset, ClientFileSources.GlobalName("VibeSkua.Settings.Changed"));
                 notifyEvent.Set();
             }
             catch { }
@@ -916,7 +940,7 @@ public class UnifiedSettingsService
     {
         try
         {
-            _fileMutex.WaitOne();
+            if (!_fileMutex.WaitOne(TimeSpan.FromSeconds(15))) throw new IOException("Settings lock timed out.");
         }
         catch (AbandonedMutexException)
         {

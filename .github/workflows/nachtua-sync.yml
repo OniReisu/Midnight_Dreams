@@ -1,0 +1,40 @@
+name: Review upstream changes
+on:
+  schedule:
+    - cron: '27 9 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency: upstream-review
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Stage upstream changes for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name nachtua-sync
+          git config user.email nachtua-sync@users.noreply.github.com
+          git fetch --no-tags https://github.com/NinjaXz/VibeSkua.git main
+          sha=$(git rev-parse FETCH_HEAD)
+          branch=sync/upstream-${sha:0:12}
+          if git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null; then exit 0; fi
+          git switch -c "$branch"
+          git merge --no-edit --no-commit FETCH_HEAD
+          git restore --source=HEAD --staged --worktree -- .github
+          git diff --quiet HEAD -- tools/rebrand.py tools/branding.json || exit 1
+          python3 tools/rebrand.py --apply
+          git add -u
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Review upstream $sha"
+          git push origin "HEAD:refs/heads/$branch"
+          echo "https://github.com/$GITHUB_REPOSITORY/compare/main...$branch" >> "$GITHUB_STEP_SUMMARY"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "Review NinjaXz/VibeSkua ${sha:0:12}" --body "Review and test the staged upstream changes before merging. No release is created by this job."
+

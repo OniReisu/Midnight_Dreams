@@ -30,7 +30,7 @@
       "to": "{identifier}"
     },
     {
-      "regex": "VibeSkua(?=['’ \\-✦:,)!?]|$)",
+      "regex": "VibeSkua(?=['\u00e2\u20ac\u2122 \\-\u00e2\u0153\u00a6:,)!?]|$)",
       "to": "{display}"
     },
     {
@@ -52,7 +52,9 @@
     "%APPDATA%|%LOCALAPPDATA%|%TEMP%",
     "[Gg]lobal\\\\",
     "^\\s*\"VibeSkua\"[,)]*;?\\s*$",
-    "NinjaXz/|wtffidy/|auqw/"
+    "NinjaXz/|wtffidy/|auqw/",
+    "EventWaitHandle",
+    "GlobalName\\("
   ],
   "skipPaths": [
     ".git/",
@@ -70,6 +72,9 @@
     ".woff",
     ".ttf",
     "branding.json",
-    "rebrand.py"
+    "rebrand.py",
+    "tools/NachtuaOffline/",
+    "Skua.Tests/",
+    "NACHTUA.md"
   ]
 }

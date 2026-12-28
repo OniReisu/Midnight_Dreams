@@ -75,6 +75,8 @@ jobs:
               throw "Solution build failed with exit code $LASTEXITCODE."
           }
 
+          dotnet test Skua.Tests/Skua.Tests.csproj -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { throw "Regression tests failed" }
           ./BuildTools/package-build.ps1
 
       - name: Verify bundled FFDec Java runtime
@@ -117,36 +119,8 @@ jobs:
               throw "No release artifacts were found in Build\Releases."
           }
 
-          $rootApk = Join-Path $PWD "skua-remote.apk"
-          if (Test-Path $rootApk) {
-              Write-Host "Adding root APK to release assets: $rootApk"
-              $files += $rootApk
-          } else {
-              $anyApk = Get-ChildItem -Path "." -Filter "*.apk" -File | Select-Object -First 1
-              if ($anyApk) {
-                  Write-Host "Adding APK to release assets: $($anyApk.FullName)"
-                  $files += $anyApk.FullName
-              } elseif (Test-Path "Skua.App.Android\skua-remote.apk") {
-                  Write-Host "Adding Android APK to release assets: Skua.App.Android\skua-remote.apk"
-                  $files += (Resolve-Path "Skua.App.Android\skua-remote.apk").Path
-              }
-          }
-
           Write-Host "Publishing assets to tag $tag..."
-          $notesFile = "RELEASE_NOTES.md"
-          if (Test-Path "RELEASE_NOTES.md") {
-              $content = Get-Content "RELEASE_NOTES.md" -Raw
-              if ($content -match "(?s)(#+\s+Nachtua[:\s]+v?$ver\b.*?)(?=\r?\n#+\s+Nachtua|\Z)") {
-                  $extracted = $Matches[1].Trim()
-                  if ($content -match "(?s)(###\s+Installation\s+&.*)") {
-                      if (-not ($extracted -match "###\s+Installation")) {
-                          $extracted += "`n`n---`n`n" + $Matches[1].Trim()
-                      }
-                  }
-                  $extracted | Set-Content "CURRENT_RELEASE_NOTES.md" -Encoding UTF8
-                  $notesFile = "CURRENT_RELEASE_NOTES.md"
-              }
-          }
+          $notesFile = "NACHTUA-RELEASE.md"
           $notesArg = @("--generate-notes")
           if (Test-Path $notesFile) {
               $notesArg = @("--notes-file", $notesFile)
@@ -167,3 +141,4 @@ jobs:
               if ($LASTEXITCODE -ne 0) { throw "Failed to create release." }
           }
           Write-Host "Release $tag published successfully!"
+
