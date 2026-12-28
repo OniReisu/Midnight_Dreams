@@ -61,7 +61,7 @@ string xml=$"<Events><Event><System><Provider Name='Application Error'/><EventID
 Check(RecoveryFaults.Parse(xml,exe).SetEquals(new[]{child}),"event match");
 Check(RecoveryFaults.Parse(xml.Replace("1000","1002"),exe).Count==0,"hang excluded");
 Check(RecoveryFaults.Parse(xml,exe+"2").Count==0,"other executable");
-var faults=await RecoveryFaults.ReadAsync(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VibeSkua","current","Nachtua.exe"),default);
+var faults=await RecoveryFaults.ReadAsync(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Nachtua","current","Nachtua.exe"),default);
 Console.WriteLine("Matching historical Windows crash records read: "+faults.Count);
 var pending=new RecoveryQueue();
 Check(!pending.TryNext(now,new(){child},Array.Empty<string>(),_=>true,out _),"empty startup");

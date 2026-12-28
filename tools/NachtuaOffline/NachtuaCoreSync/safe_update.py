@@ -96,7 +96,8 @@ def validate(home,work,tree,targets):
     entries.write_text(json.dumps(sorted(roots)))
     sdk=Path(os.environ['LOCALAPPDATA'])/'Nachtua-dotnet'
     tool=home/'validator'
-    assemblies=sdk.parent/'VibeSkua/current/Assemblies'
+    from sync import installed_assemblies
+    assemblies=installed_assemblies()
     cmd=[str(sdk/'dotnet.exe'),str(tool/'Offline.dll'),str(tool),str(stage),'unused',str(assemblies),str(sdk),'load']
     res=subprocess.run(cmd,cwd=work,env=dict(os.environ,NACHT_UPDATE_ENTRIES=str(entries),DOTNET_PROCESSOR_COUNT='3'),
                        capture_output=True,timeout=480)

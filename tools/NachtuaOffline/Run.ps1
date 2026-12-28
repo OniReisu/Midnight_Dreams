@@ -3,7 +3,7 @@ param(
     [switch]$LoadCheck,
     [string]$Backup = "$env:APPDATA\VibeSkua\Backups\Scripts-before-archive-skill-scanner-20261210-115252",
     [string]$Ownership = "$env:APPDATA\VibeSkua\options\ClassOwnership.json",
-    [string]$Assemblies = "$env:LOCALAPPDATA\VibeSkua\current\Assemblies",
+    [string]$Assemblies = $(if (Test-Path "$env:LOCALAPPDATA\Nachtua\current\Nachtua.Manager.exe") { "$env:LOCALAPPDATA\Nachtua\current\Assemblies" } else { "$env:LOCALAPPDATA\VibeSkua\current\Assemblies" }),
     [string]$Sdk = "$env:LOCALAPPDATA\Nachtua-dotnet"
 )
 $ErrorActionPreference = 'Stop'

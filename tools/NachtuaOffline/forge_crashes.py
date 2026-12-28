@@ -5,7 +5,8 @@ from pathlib import Path
 import os, subprocess
 import xml.etree.ElementTree as ET
 
-CLIENT=Path(os.environ["LOCALAPPDATA"])/"VibeSkua/current/Nachtua.exe"
+CLIENT=Path(os.environ["LOCALAPPDATA"])/"Nachtua/current/Nachtua.exe"
+if not CLIENT.is_file():CLIENT=Path(os.environ["LOCALAPPDATA"])/"VibeSkua/current/Nachtua.exe"
 kernel=ct.WinDLL("kernel32",use_last_error=True)
 kernel.OpenProcess.restype=wt.HANDLE
 kernel.CreateToolhelp32Snapshot.restype=wt.HANDLE

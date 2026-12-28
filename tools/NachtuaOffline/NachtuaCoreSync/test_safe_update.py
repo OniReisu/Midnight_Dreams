@@ -62,5 +62,18 @@ class PrivateClosureTests(unittest.TestCase):
         for name in ("CoreBots.cs", "CoreStory.cs", "NachtuaCore/../CoreBots.cs", "Other.cs"):
             with self.assertRaises(Review):
                 check_tree({"NachtuaCore/test.cs": ("//cs_include Scripts/"+name).encode(), name:b""})
-if __name__=='__main__':unittest.main()
+
+class InstallationTests(unittest.TestCase):
+    def test_migration(self):
+        from sync import installed_assemblies
+        with tempfile.TemporaryDirectory() as tmp, patch("sync.os.environ", {"LOCALAPPDATA": tmp}):
+            for package in ["VibeSkua","Nachtua"]:
+                root=Path(tmp)/package/"current"
+                (root/"Assemblies").mkdir(parents=True)
+                (root/"Nachtua.Manager.exe").touch()
+                with self.assertRaises(Review):installed_assemblies()
+                (root/"Assemblies/Skua.Core.dll").touch()
+                self.assertEqual(installed_assemblies(),root/"Assemblies")
+
+if __name__=="__main__":unittest.main()
 

@@ -101,6 +101,16 @@ def check_tree(tree):
             if not dep.startswith(("scripts/nachtborn/","scripts/army/","scripts/nachtuacore/")) or ".." in dep.split("/"):
                 raise Review(f"Non-private dependency in {k}: {dep}")
 
+def installed_assemblies():
+    local=Path(os.environ["LOCALAPPDATA"])
+    for package in ("Nachtua","VibeSkua"):
+        folder=local/package/"current"
+        if (folder/"Nachtua.Manager.exe").is_file():
+            if not (folder/"Assemblies/Skua.Core.dll").is_file():
+                raise Review("Missing client assemblies in "+package)
+            return folder/"Assemblies"
+    raise Review("No installed Nachtua Manager found")
+
 def validate(home,work,tree):
     check_tree(tree)
     stage=work/"Scripts"
@@ -109,7 +119,7 @@ def validate(home,work,tree):
         f.parent.mkdir(parents=True,exist_ok=True)
         f.write_bytes(v)
     sdk=Path(os.environ["LOCALAPPDATA"])/"Nachtua-dotnet"
-    assemblies=Path(os.environ["LOCALAPPDATA"])/"VibeSkua/current/Assemblies"
+    assemblies=installed_assemblies()
     tool=home/"validator"
     env=dict(os.environ, DOTNET_NOLOGO="1",DOTNET_CLI_TELEMETRY_OPTOUT="1",DOTNET_PROCESSOR_COUNT="2", KEZEROTH_ONLY="0")
     cmd=[str(sdk/"dotnet.exe"),str(tool/"Offline.dll"),str(tool),str(stage),"unused",str(assemblies),str(sdk),"load"]

@@ -86,10 +86,7 @@ if (Test-Path $LegacyAnyCPU) {
 $Targets = @(
     (Join-Path $RootDir "Build")
 )
-$LocalCurrent = Join-Path $env:LOCALAPPDATA "VibeSkua\current"
-if (Test-Path $LocalCurrent) {
-    $Targets += $LocalCurrent
-}
+# Packaging must never replace a running installation.
 
 # Stage a private Java 21 runtime beside FFDec so end users never need a system Java installation.
 if (-not (Test-Path (Join-Path $FFDecDir "ffdec.jar"))) {
