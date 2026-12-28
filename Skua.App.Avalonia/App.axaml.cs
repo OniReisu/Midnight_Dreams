@@ -428,8 +428,7 @@ public partial class App : Application
             ISettingsService settings = Ioc.Default.GetRequiredService<ISettingsService>();
             IDialogService dialogService = Ioc.Default.GetRequiredService<IDialogService>();
             if (settings.Get<bool>("CheckBotScriptsUpdates") && (getScripts.Missing > 0 || getScripts.Outdated > 0)
-                && (settings.Get<bool>("AutoUpdateBotScripts")
-                    || dialogService.ShowMessageBox("Would you like to update your scripts?", "Script Update", true) == true))
+                && dialogService.ShowMessageBox("Would you like to download script updates from AUQW/Scripts?", "Script Update", true) == true)
             {
                 await Skua.Core.Services.ScriptStartupUpdater.DownloadMissingAndOutdatedAsync(getScripts, dialogService, reportSuccess: true);
             }

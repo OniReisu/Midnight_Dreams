@@ -38,7 +38,8 @@ internal class SkuaManager
     {
         List<DisplayOptionItemViewModelBase> options = new()
         {
-            CreateSettingOptionItem<bool>("Use Manager theme on VibeSkua", "Whether to use, when launching from the Launcher tab, the same theme as the Manager in any launched App", "syncTheme"),
+            CreateSettingOptionItem<bool>("Crash-only recovery", "Restore the saved account, server and running script after a confirmed Windows crash. Closed, stopped and paused sessions stay closed.", "CrashOnlyRecovery"),
+            CreateSettingOptionItem<bool>("Use Manager theme on Nachtua", "Whether to use, when launching from the Launcher tab, the same theme as the Manager in any launched App", "syncTheme"),
             new CommandOptionItemViewModel<int>("High Latency Threshold", "Servers at or above this ping are marked high latency in the Manager server list (default: 200 ms).", "ServerLatencyThresholdMs", "ms", new RelayCommand<string>(value =>
             {
                 if (!int.TryParse(value, out int result) || result < 50 || result > 2000)

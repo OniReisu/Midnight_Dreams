@@ -26,7 +26,7 @@ public interface ISettingsService
     bool TryReloadSettings();
 
     /// <summary>
-    /// Reloads, changes and saves one setting as one step that no other VibeSkua process can interleave with.
+    /// Reloads, changes and saves one setting as one step that no other Nachtua process can interleave with.
     /// False, and nothing written, when the reload or the save fails. <paramref name="change"/> must return a new
     /// value rather than modify the one it is given.
     /// </summary>

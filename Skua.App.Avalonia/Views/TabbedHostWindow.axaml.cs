@@ -56,7 +56,7 @@ public partial class TabbedHostWindow : Window
     public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint);
 
     [DllImport("user32.dll", SetLastError = true)]
-    public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+    public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
@@ -119,7 +119,16 @@ public partial class TabbedHostWindow : Window
     public static extern bool EndDeferWindowPos(IntPtr hWinPosInfo);
 
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
-    public static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+    public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam,
+        uint flags, uint timeoutMs, out IntPtr result);
+
+    // A busy Flash tab must never hold up the entire host's dispatcher.
+    public static IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
+    {
+        const uint abortIfHung = 2, errorOnExit = 32;
+        return SendMessageTimeout(hWnd,msg,wParam,lParam,abortIfHung | errorOnExit,250,out var result)
+            == IntPtr.Zero ? IntPtr.Zero : result;
+    }
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -272,7 +281,7 @@ public partial class TabbedHostWindow : Window
         }
         catch (IOException)
         {
-            // Another VibeSkua host currently owns this account reservation.
+            // Another Nachtua host currently owns this account reservation.
             return null;
         }
         catch (UnauthorizedAccessException ex)
@@ -359,7 +368,7 @@ public partial class TabbedHostWindow : Window
         catch (Exception ex)
         {
             _isSpawning = false;
-            Trace.WriteLine($"VibeSkua child spawn failed: {ex}");
+            Trace.WriteLine($"Nachtua child spawn failed: {ex}");
             Dispatcher.UIThread.Post(ProcessNextSpawn, DispatcherPriority.Background);
         }
     }
@@ -409,7 +418,7 @@ public partial class TabbedHostWindow : Window
         HotKeys.RegisterHotkey("OpenQuickLaunch", new CommunityToolkit.Mvvm.Input.RelayCommand(OpenQuickLaunch));
         AccountQuickLaunchSearch.KeyDown += AccountQuickLaunchSearch_KeyDown;
         LoadArmyJumpSettings();
-        Title = $"VibeSkua V{Skua.Core.Models.ClientFileSources.DisplayVersion}";
+        Title = $"Nachtua V{Skua.Core.Models.ClientFileSources.DisplayVersion}";
         MainTitleBar.TitleText = Title;
 
         try
@@ -918,7 +927,7 @@ public partial class TabbedHostWindow : Window
         foreach (TabInfo info in _tabs.Values)
         {
             if (info.ChildHwnd != IntPtr.Zero)
-                SetWindowPos(info.ChildHwnd, lowest, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                SetWindowPos(info.ChildHwnd, lowest, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
         }
     }
 
@@ -941,9 +950,10 @@ public partial class TabbedHostWindow : Window
             try
             {
                 if (info.ChildHwnd != IntPtr.Zero)
-                    ShowWindow(info.ChildHwnd, SW_HIDE);
+                    ShowWindowAsync(info.ChildHwnd, SW_HIDE);
                 if (!info.Process.HasExited)
                 {
+                    RevokeRecovery(info.Process.Id);
                     info.Process.Kill();
                     info.Process.WaitForExit(500);
                 }
@@ -1022,7 +1032,7 @@ public partial class TabbedHostWindow : Window
                                     }
                                     catch (Exception ex)
                                     {
-                                        Trace.WriteLine($"VibeSkua artwork sync failed: {ex.GetType().Name}: {ex.Message}");
+                                        Trace.WriteLine($"Nachtua artwork sync failed: {ex.GetType().Name}: {ex.Message}");
                                     }
                                 });
                             }
@@ -1053,7 +1063,7 @@ public partial class TabbedHostWindow : Window
                                     }
                                     catch (Exception ex)
                                     {
-                                        Trace.WriteLine($"VibeSkua theme sync failed: {ex.GetType().Name}: {ex.Message}");
+                                        Trace.WriteLine($"Nachtua theme sync failed: {ex.GetType().Name}: {ex.Message}");
                                     }
                                 });
                             }
@@ -1457,7 +1467,7 @@ public partial class TabbedHostWindow : Window
 
             foreach (string username in accounts)
             {
-                // Never duplicate an account that is already running in any VibeSkua host.
+                // Never duplicate an account that is already running in any Nachtua host.
                 if (FindExistingAccountTab(username) is not null
                     || IsExternalAccountRunning(username))
                 {
@@ -1503,14 +1513,14 @@ public partial class TabbedHostWindow : Window
             string hostInstanceId = Guid.NewGuid().ToString("N");
             string executablePath = Process.GetCurrentProcess().MainModule?.FileName ?? string.Empty;
             if (string.IsNullOrWhiteSpace(executablePath))
-                throw new InvalidOperationException("Could not locate the VibeSkua executable.");
+                throw new InvalidOperationException("Could not locate the Nachtua executable.");
 
             ProcessStartInfo startInfo = new();
             if (executablePath.EndsWith("dotnet.exe", StringComparison.OrdinalIgnoreCase)
                 || executablePath.EndsWith("dotnet", StringComparison.OrdinalIgnoreCase))
             {
                 startInfo.FileName = executablePath;
-                startInfo.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "VibeSkua.dll"));
+                startInfo.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "Nachtua.dll"));
             }
             else
             {
@@ -1524,11 +1534,11 @@ public partial class TabbedHostWindow : Window
 
             // Kept (not disposed here) so the background watcher below can tell when the new window closes.
             Process newHost = Process.Start(startInfo)
-                ?? throw new InvalidOperationException("Windows did not return a process for the new VibeSkua window.");
+                ?? throw new InvalidOperationException("Windows did not return a process for the new Nachtua window.");
 
             AccountQuickLaunchProgressPanel.IsVisible = true;
             AccountQuickLaunchProgressBar.Value = 0;
-            AccountQuickLaunchProgressText.Text = "Opening separate VibeSkua window...";
+            AccountQuickLaunchProgressText.Text = "Opening separate Nachtua window...";
             AccountQuickLaunchRetryButton.IsVisible = false;
 
             _ = Task.Run(async () =>
@@ -1636,12 +1646,12 @@ public partial class TabbedHostWindow : Window
         }
         catch (Exception ex)
         {
-            Trace.WriteLine($"Failed to open a separate VibeSkua window: {ex}");
+            Trace.WriteLine($"Failed to open a separate Nachtua window: {ex}");
             foreach (string username in accounts)
                 _quickLaunchFailed.Add(username);
             AccountQuickLaunchProgressPanel.IsVisible = true;
             AccountQuickLaunchProgressBar.Value = 100;
-            AccountQuickLaunchProgressText.Text = "Could not open a separate VibeSkua window. All requested accounts failed.";
+            AccountQuickLaunchProgressText.Text = "Could not open a separate Nachtua window. All requested accounts failed.";
             AccountQuickLaunchRetryButton.IsVisible = _quickLaunchFailed.Count > 0;
         }
     }
@@ -1948,7 +1958,7 @@ public partial class TabbedHostWindow : Window
     }
 
     /// <summary>
-    /// Finds a logged-in account running in another VibeSkua host by checking
+    /// Finds a logged-in account running in another Nachtua host by checking
     /// the per-process username files shared through the temporary tabs directory.
     /// </summary>
     private static bool IsExternalAccountRunning(string username)
@@ -3175,7 +3185,7 @@ public partial class TabbedHostWindow : Window
             IScriptServers? scriptServers = Ioc.Default.GetService<IScriptServers>();
             if (scriptServers is null)
             {
-                Ioc.Default.GetService<IDialogService>()?.ShowMessageBox("The server service is unavailable. Please restart VibeSkua and try again.", "Change Server for All");
+                Ioc.Default.GetService<IDialogService>()?.ShowMessageBox("The server service is unavailable. Please restart Nachtua and try again.", "Change Server for All");
                 return;
             }
 
@@ -3304,7 +3314,7 @@ public partial class TabbedHostWindow : Window
         foreach (TabInfo info in _tabs.Values)
         {
             if (info.ChildHwnd != IntPtr.Zero)
-                ShowWindow(info.ChildHwnd, SW_HIDE);
+                ShowWindowAsync(info.ChildHwnd, SW_HIDE);
         }
 
         HotKeys.ActiveChildHwnd = IntPtr.Zero;
@@ -3380,8 +3390,8 @@ public partial class TabbedHostWindow : Window
                         newPos.Y + tile.OffsetY,
                         tile.Width,
                         tile.Height,
-                        SWP_NOACTIVATE | SWP_NOZORDER);
-                    ShowWindow(tile.Hwnd, SW_SHOW);
+                        SWP_NOACTIVATE | SWP_NOZORDER | SWP_ASYNCWINDOWPOS);
+                    ShowWindowAsync(tile.Hwnd, SW_SHOW);
                 }
             }
             return;
@@ -3407,7 +3417,7 @@ public partial class TabbedHostWindow : Window
                 targetY,
                 _childWidth,
                 _childHeight,
-                SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOZORDER);
+                SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOZORDER | SWP_ASYNCWINDOWPOS);
         }
     }
 
@@ -3539,7 +3549,7 @@ public partial class TabbedHostWindow : Window
                         Height = cellH
                     });
                     SetWindowPos(activeWindows[i].ChildHwnd, IntPtr.Zero, x + c * cellW, y + r * cellH, cellW, cellH, baseFlags);
-                    ShowWindow(activeWindows[i].ChildHwnd, SW_SHOW);
+                    ShowWindowAsync(activeWindows[i].ChildHwnd, SW_SHOW);
                     if (activeWindows[i].IsThrottled)
                     {
                         activeWindows[i].IsThrottled = false;
@@ -3583,7 +3593,7 @@ public partial class TabbedHostWindow : Window
                 if (activeChildHwnd != IntPtr.Zero)
                 {
                     SetWindowPos(activeChildHwnd, IntPtr.Zero, x, y, w, h, baseFlags);
-                    ShowWindow(activeChildHwnd, SW_SHOW);
+                    ShowWindowAsync(activeChildHwnd, SW_SHOW);
                     if (activeInfo != null && activeInfo.IsThrottled)
                     {
                         activeInfo.IsThrottled = false;
@@ -3606,7 +3616,7 @@ public partial class TabbedHostWindow : Window
 
                     // Keep inactive tabs hidden instead of moving them off-screen with an async
                     // SWP_SHOWWINDOW request that could race with tray hide/show.
-                    ShowWindow(info.ChildHwnd, SW_HIDE);
+                    ShowWindowAsync(info.ChildHwnd, SW_HIDE);
                 }
             }
         }
@@ -3619,7 +3629,7 @@ public partial class TabbedHostWindow : Window
                 Dispatcher.UIThread.Post(DoReposition, DispatcherPriority.Render);
             }
 
-            // ShowWindow(SW_SHOW) above may lift a game window over an open host dialog.
+            // ShowWindowAsync(SW_SHOW) above may lift a game window over an open host dialog.
             if (IsHostModalOpen)
                 KeepGameWindowsBelowHostWindows();
         }
@@ -3653,6 +3663,14 @@ public partial class TabbedHostWindow : Window
 
     #region Tab Management
 
+    // Automatic cleanup also calls CloseTab after a crash. Only revoke a
+    // live process that the host is about to terminate deliberately.
+    private static void RevokeRecovery(int pid)
+    {
+        try { File.Delete(Path.Combine(Path.GetTempPath(), "VibeSkuaTabs", $"{pid}.recovery")); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
     private void CloseTab(TabItem tab)
     {
         if (!_tabs.ContainsKey(tab) && !InstancesTabControl.Items.Contains(tab))
@@ -3667,9 +3685,12 @@ public partial class TabbedHostWindow : Window
                 try
                 {
                     if (info.ChildHwnd != IntPtr.Zero)
-                        ShowWindow(info.ChildHwnd, SW_HIDE);
+                        ShowWindowAsync(info.ChildHwnd, SW_HIDE);
                     if (info.Process != null && !info.Process.HasExited)
+                    {
+                        RevokeRecovery(info.Process.Id);
                         info.Process.Kill();
+                    }
                     if (info.Process != null)
                     {
                         try { File.Delete(Path.Combine(Path.GetTempPath(), "VibeSkuaTabs", $"{info.Process.Id}.txt")); } catch { }
@@ -3698,7 +3719,7 @@ public partial class TabbedHostWindow : Window
             }
 
             // Keep the normal host alive when the final account tab closes so the user
-            // can open another tab without restarting VibeSkua.
+            // can open another tab without restarting Nachtua.
             if (!IsVisible)
                 Show();
             if (WindowState == WindowState.Minimized)
@@ -3942,7 +3963,7 @@ public partial class TabbedHostWindow : Window
             if (exePath.EndsWith("dotnet.exe", StringComparison.OrdinalIgnoreCase) || exePath.EndsWith("dotnet", StringComparison.OrdinalIgnoreCase))
             {
                 p.StartInfo.FileName = exePath;
-                p.StartInfo.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "VibeSkua.dll"));
+                p.StartInfo.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "Nachtua.dll"));
             }
             else
             {
@@ -3989,7 +4010,7 @@ public partial class TabbedHostWindow : Window
                 info.AccountReservation?.Dispose();
                 info.AccountReservation = null;
                 _isSpawning = false;
-                Trace.WriteLine($"VibeSkua failed to start child process for tab '{tabName}': {ex}");
+                Trace.WriteLine($"Nachtua failed to start child process for tab '{tabName}': {ex}");
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (_tabs.ContainsKey(newTab))
@@ -4351,7 +4372,7 @@ public partial class TabbedHostWindow : Window
 
         settings.ReloadSettings();
 
-        // 1. Ensure the account exists in ManagedAccounts so it appears in VibeSkua Manager!
+        // 1. Ensure the account exists in ManagedAccounts so it appears in Nachtua Manager!
         var accs = settings.Get<Dictionary<string, AccountData>>("ManagedAccounts") ?? new();
         if (!accs.ContainsKey(accountName))
         {

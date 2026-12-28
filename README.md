@@ -1,8 +1,8 @@
-# VibeSkua
+# Nachtua
 
-A modern, multi-account AQW client and automation toolkit built on the Skua framework. VibeSkua combines a tabbed Avalonia desktop client, army management, scripting tools, diagnostics, plugins, and optional remote control.
+A modern, multi-account AQW client and automation toolkit built on the Skua framework. Nachtua combines a tabbed Avalonia desktop client, army management, scripting tools, diagnostics, plugins, and optional remote control.
 
-> **Development note:** VibeSkua is developed with AI-assisted workflows alongside manual engineering and testing.
+> **Development note:** Nachtua is developed with AI-assisted workflows alongside manual engineering and testing.
 
 VibeSkua is based on [auqw/skua](https://github.com/auqw/skua) (v1.4.3.0) and builds on the early Avalonia port by [ArrowDev](https://github.com/ArrowDev123/Skua). This fork extends that foundation with multi-client orchestration, client-side tooling, and ongoing framework and stability improvements.
 
@@ -33,7 +33,7 @@ It brings together live game and player information with inspection tools for ex
 
 ### Remote Control and Android Companion
 
-VibeSkua includes an embedded HTTP remote-control service that can be used by the Android companion application or another compatible client on the network.
+Nachtua includes an embedded HTTP remote-control service that can be used by the Android companion application or another compatible client on the network.
 
 The companion provides remote access to supported client and account information, including:
 
@@ -44,7 +44,7 @@ The companion provides remote access to supported client and account information
 - Drops, inventory, quests, temporary items, and chat information.
 - Connection recovery and configurable notifications.
 
-The remote-control service uses port **8088** by default. Configure the host address and port in the companion to match the computer running VibeSkua. Keep remote access on trusted networks and only expose it beyond your local network if you understand and have configured the associated network security.
+The remote-control service uses port **8088** by default. Configure the host address and port in the companion to match the computer running Nachtua. Keep remote access on trusted networks and only expose it beyond your local network if you understand and have configured the associated network security.
 
 ### Automation and scripting
 
@@ -66,7 +66,7 @@ The remote-control service uses port **8088** by default. Configure the host add
 
 ### Client architecture and reliability
 
-VibeSkua uses **Avalonia 12** for its desktop UI and targets **.NET 10**. The client has continued to evolve beyond the original Avalonia port with updates to window management, dialogs, tab interactions, plugin lifecycle handling, settings, and background task coordination.
+Nachtua uses **Avalonia 12** for its desktop UI and targets **.NET 10**. The client has continued to evolve beyond the original Avalonia port with updates to window management, dialogs, tab interactions, plugin lifecycle handling, settings, and background task coordination.
 
 Other improvements include script lifecycle handling, login and relogin coordination, memory and resource management, and more robust multi-account operation.
 
@@ -78,7 +78,7 @@ Pre-built Windows releases are published on the [VibeSkua Releases page](https:/
 
 | Package | Description |
 | --- | --- |
-| **Setup installer** | Recommended for most users. Installs VibeSkua and supports the Velopack update workflow. |
+| **Setup installer** | Recommended for most users. Installs Nachtua and supports the Velopack update workflow. |
 | **Portable ZIP** | Extract and run without a traditional installation. |
 
 The Manager is the primary entry point for launching and managing the client. The portable package also includes the client and its required runtime files.
@@ -168,6 +168,6 @@ Build and packaging scripts are organized under [`BuildTools/`](BuildTools/READM
 
 ## License and disclaimer
 
-VibeSkua is provided under the MIT License. It is a derivative project built on the Skua framework. Original game assets, data, and intellectual property remain the property of their respective owners.
+Nachtua is provided under the MIT License. It is a derivative project built on the Skua framework. Original game assets, data, and intellectual property remain the property of their respective owners.
 
 **Educational and personal use only.** Use of this software may violate the associated game's Terms of Service. You are responsible for understanding and accepting the risks of using it, including possible account actions. The project is provided "as is", without warranty.

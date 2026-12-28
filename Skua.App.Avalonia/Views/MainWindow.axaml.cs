@@ -355,14 +355,21 @@ public partial class MainWindow : Window
         }
 
         _tabTitleSyncTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        using var currentProcess = Process.GetCurrentProcess();
+        long processBirth = currentProcess.StartTime.ToFileTimeUtc();
         string lastWrittenUsername = "";
         _tabTitleSyncTimer.Tick += (s, ev) =>
         {
             try
             {
                 var bot = Ioc.Default.GetRequiredService<IScriptInterface>();
-                if (!bot.Player.LoggedIn || string.IsNullOrWhiteSpace(bot.Player.Username))
+                var scriptManager = Ioc.Default.GetService<IScriptManager>();
+                var activeManager = scriptManager as Skua.Core.Scripts.ScriptManager;
+                if (!bot.Player.LoggedIn || string.IsNullOrWhiteSpace(bot.Player.Username) || bot.Servers.IsIntentionalLogout)
+                {
+                    activeManager?.RecoverySnapshot(false);
                     return;
+                }
 
                 string username = bot.Player.Username;
                 string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "VibeSkuaTabs");
@@ -401,8 +408,8 @@ public partial class MainWindow : Window
 
                 // Report the server-assigned room number rather than the internal area ID or requested private-room number.
                 string room = map.RoomNumber > 0 ? map.RoomNumber.ToString() : string.Empty;
-                var scriptManager = Ioc.Default.GetService<IScriptManager>();
-                string serverName = bot.Servers?.LastName ?? string.Empty;
+                var snapshot = activeManager?.RecoverySnapshot(true);
+                string serverName = SkuaStartupHandler.CurrentServer(bot);
                 bool isScriptRunning = scriptManager?.ScriptRunning ?? false;
                 string scriptName = System.IO.Path.GetFileName(scriptManager?.LoadedScript ?? string.Empty);
 
@@ -432,7 +439,14 @@ public partial class MainWindow : Window
                     TargetHP = targetHp,
                     TargetMaxHP = targetMaxHp,
                     LoggedIn = true,
-                    Playing = true,
+                    Playing = player.Playing,
+                    ProcessBirth = processBirth,
+                    HostPid = Skua.Core.AppStartup.HotKeys.ParentHostProcessId,
+                    App.HostInstanceId,
+                    RecoveryId = snapshot?.Id,
+                    RunningPath = snapshot?.Path,
+                    Storage = snapshot?.Storage,
+                    ScriptPaused = scriptManager?.ScriptPaused ?? false,
                     ScriptRunning = isScriptRunning,
                     ScriptName = scriptName,
                     UpdatedUtc = DateTime.UtcNow
@@ -539,7 +553,7 @@ public partial class MainWindow : Window
     /// <summary>
     /// Returns the Windows non-client resize code for all eight edges and corners of the top-level window.
     /// </summary>
-    /// <param name="hWnd">The VibeSkua top-level window handle.</param>
+    /// <param name="hWnd">The Nachtua top-level window handle.</param>
     /// <param name="lParam">The screen-space pointer coordinates from WM_NCHITTEST.</param>
     /// <param name="hitTest">The native resize hit-test code for the pointer location.</param>
     /// <returns><see langword="true"/> when the point should start a window resize.</returns>
@@ -1162,7 +1176,7 @@ public partial class MainWindow : Window
         if (Math.Abs(RenderScaling - windowScaling) < 0.001 && Math.Abs(inputScaling - windowScaling) < 0.001)
             return;
 
-        Trace.WriteLine($"VibeSkua scaling resync: layout {RenderScaling}, input {inputScaling}, window DPI {dpi}");
+        Trace.WriteLine($"Nachtua scaling resync: layout {RenderScaling}, input {inputScaling}, window DPI {dpi}");
         IntPtr rect = Marshal.AllocHGlobal(Marshal.SizeOf<RECT>());
         try
         {

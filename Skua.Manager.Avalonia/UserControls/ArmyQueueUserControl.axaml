@@ -18,6 +18,7 @@
                 <materialIcons:MaterialIcon Kind="AccountGroupOutline" Width="22" Height="22" Foreground="{DynamicResource SkuaAccentBrush}" />
                 <TextBlock Text="Army Queue" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource SkuaTextBrush}" VerticalAlignment="Center" />
                 
+                <Button Classes="skua-button" Padding="8,4" Height="26" Content="Live status" Click="ShowArmyStatus"/>
                 <!-- Help button -->
                 <Button Classes="skua-button"
                         Padding="8,4"
@@ -39,6 +40,7 @@
                         Height="34"
                         Padding="16,0"
                         IsVisible="{Binding !IsRunning}"
+                        IsEnabled="{Binding !CycleRunning}"
                         Command="{Binding StartQueueCommand}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <materialIcons:MaterialIcon Kind="PlayCircleOutline" Width="16" Height="16" />
@@ -93,6 +95,21 @@
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="8" Margin="0,0,4,0">
+                <Border Background="{DynamicResource SkuaSurfaceSubtleBrush}" CornerRadius="6" Padding="12,9">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel VerticalAlignment="Center" Spacing="3">
+                            <TextBlock Text="Daily Ultras · 3 carriers + 1 Joe recruit" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding CycleStatus}" TextWrapping="Wrap" FontSize="12" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="skua-button skua-primary" VerticalAlignment="Center"
+                                IsVisible="{Binding !CycleRunning}" IsEnabled="{Binding !IsRunning}"
+                                Command="{Binding StartCycleCommand}" Content="Start Cycle"
+                                ToolTip.Tip="Match enrolled running clients in the same private room. No accounts are opened." />
+                        <Button Grid.Column="1" Classes="skua-button" VerticalAlignment="Center"
+                                IsVisible="{Binding CycleRunning}" Command="{Binding StopCycleCommand}"
+                                Content="Stop Cycle" ToolTip.Tip="Stop matching. A fight already underway can finish." />
+                    </Grid>
+                </Border>
 
                 <!-- 2a. Quick Guide Banner (Collapsible) -->
                 <Border IsVisible="{Binding ShowHelpGuide}"

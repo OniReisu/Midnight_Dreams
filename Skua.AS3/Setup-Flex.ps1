@@ -41,10 +41,10 @@ if ($null -eq $flexHome) {
     }
 
     $downloadDirectory = if (-not [string]::IsNullOrWhiteSpace($env:RUNNER_TEMP)) {
-        Join-Path $env:RUNNER_TEMP 'VibeSkua-Flex'
+        Join-Path $env:RUNNER_TEMP 'Nachtua-Flex'
     }
     else {
-        Join-Path $env:TEMP 'VibeSkua-Flex'
+        Join-Path $env:TEMP 'Nachtua-Flex'
     }
 
     $archivePath = Join-Path $downloadDirectory 'apache-flex-sdk-4.16.1-bin.zip'

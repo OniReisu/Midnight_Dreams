@@ -118,7 +118,7 @@
                             <Border Width="4" Height="34" Background="#3FE8FF" CornerRadius="2"/>
                             <StackPanel Spacing="0">
                                 <TextBlock Text="OMNISCOPE" FontSize="32" FontWeight="Black" Foreground="#ECF7FF"/>
-                                <TextBlock Text="VibeSkua ✦ Game State Observatory" FontSize="10" Foreground="#65C8FF"/>
+                                <TextBlock Text="Nachtua ✦ Game State Observatory" FontSize="10" Foreground="#65C8FF"/>
                             </StackPanel>
                         </StackPanel>
                         <TextBlock Text="The World, your Avatar, and every Signal the Client Exposes." Foreground="#91A9CB" FontSize="11" Margin="16,4,0,0"/>
@@ -266,7 +266,7 @@
                 </Grid>
 
                 <Grid Grid.Row="4" ColumnDefinitions="*,Auto">
-                    <TextBlock Text="OMNISCOPE / Read-only Telemetry / Source: Public VibeSkua Game Interfaces" Foreground="#7F96B8" FontSize="9"/>
+                    <TextBlock Text="OMNISCOPE / Read-only Telemetry / Source: Public Nachtua Game Interfaces" Foreground="#7F96B8" FontSize="9"/>
                     <TextBlock Grid.Column="1" Text="750 ms Poll • Bounded Event History" Foreground="#7F96B8" FontSize="9"/>
                 </Grid>
                 </Grid>

@@ -97,7 +97,7 @@ public interface IRemoteControlService : IDisposable
     Func<List<object>>? TabsInfoProvider { get; set; }
 
     /// <summary>
-    /// Gets or sets whether the service is running in VibeSkua Manager.
+    /// Gets or sets whether the service is running in Nachtua Manager.
     /// </summary>
     bool IsManagerMode { get; set; }
 

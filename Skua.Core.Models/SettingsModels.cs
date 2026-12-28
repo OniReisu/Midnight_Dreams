@@ -187,7 +187,7 @@ public class SharedSettings
     public bool UpgradeRequired { get; set; } = true;
 
     [JsonPropertyName("CheckBotScriptsUpdates")]
-    public bool CheckBotScriptsUpdates { get; set; } = true;
+    public bool CheckBotScriptsUpdates { get; set; } = false;
 
     [JsonExtensionData]
     public Dictionary<string, object>? ExtensionData { get; set; }
@@ -315,19 +315,19 @@ public class ClientSettings
     public int WebhookPingInterval { get; set; } = 10;
 
     [JsonPropertyName("CheckAdvanceSkillSetsUpdates")]
-    public bool CheckAdvanceSkillSetsUpdates { get; set; } = true;
+    public bool CheckAdvanceSkillSetsUpdates { get; set; } = false;
 
     [JsonPropertyName("AutoUpdateAdvanceSkillSetsUpdates")]
-    public bool AutoUpdateAdvanceSkillSetsUpdates { get; set; } = true;
+    public bool AutoUpdateAdvanceSkillSetsUpdates { get; set; } = false;
 
     [JsonPropertyName("AutoUpdateBotScripts")]
-    public bool AutoUpdateBotScripts { get; set; } = true;
+    public bool AutoUpdateBotScripts { get; set; } = false;
 
     [JsonPropertyName("CheckJunkItemsUpdates")]
-    public bool CheckJunkItemsUpdates { get; set; } = true;
+    public bool CheckJunkItemsUpdates { get; set; } = false;
 
     [JsonPropertyName("AutoUpdateJunkItems")]
-    public bool AutoUpdateJunkItems { get; set; } = true;
+    public bool AutoUpdateJunkItems { get; set; } = false;
 
     [JsonPropertyName("IgnoreGHAuth")]
     public bool IgnoreGHAuth { get; set; } = false;
@@ -409,7 +409,7 @@ public class ClientSettings
 public class ManagerSettings
 {
     [JsonPropertyName("CheckClientUpdates")]
-    public bool CheckClientUpdates { get; set; } = true;
+    public bool CheckClientUpdates { get; set; } = false;
 
     [JsonPropertyName("CheckClientPrereleases")]
     public bool CheckClientPrereleases { get; set; } = false;
@@ -422,6 +422,9 @@ public class ManagerSettings
 
     [JsonPropertyName("ChangeLogActivated")]
     public bool ChangeLogActivated { get; set; } = false;
+
+    [JsonPropertyName("CrashOnlyRecovery")]
+    public bool CrashOnlyRecovery { get; set; } = true;
 
     [JsonPropertyName("syncTheme")]
     public bool SyncTheme { get; set; } = true;

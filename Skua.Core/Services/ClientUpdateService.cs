@@ -7,7 +7,7 @@ namespace Skua.Core.Services;
 
 public class ClientUpdateService : IClientUpdateService
 {
-    private const string UpdateRepository = "https://github.com/NinjaXz/VibeSkua";
+    private const string UpdateRepository = "https://github.com/OniReisu/Midnight_Dreams";
     private readonly IDialogService _dialogService;
     private readonly ISettingsService _settingsService;
     private UpdateManager? _updateManager;

@@ -148,6 +148,60 @@ public partial class ArmyQueueViewModel : ObservableRecipient
     private readonly List<AccountPickerItemViewModel> _allPickerAccounts = new();
     private CancellationTokenSource? _accountPickerSearchCts;
     private CancellationTokenSource? _queueCts;
+    private CancellationTokenSource? _cycleCts;
+
+    [ObservableProperty]
+    private bool _cycleRunning;
+    [ObservableProperty]
+    private string _cycleStatus = "Enable Manager cycle in Setup on Joe recruits and All Ultras carriers.";
+
+    [RelayCommand]
+    private async Task StartCycleAsync()
+    {
+        if (CycleRunning || IsRunning)
+            return;
+        using var stop = new CancellationTokenSource();
+        _cycleCts = stop;
+        CycleRunning = true;
+        CycleStatus = "Looking for enrolled clients…";
+        try
+        {
+            var progress = new Progress<string>(text =>
+            {
+                if (_cycleCts == stop && !stop.IsCancellationRequested) CycleStatus = text;
+            });
+            await Task.Run(() => RunCycleAsync(progress, stop.Token));
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            CycleStatus = "Cycle stopped. No further teams will be assigned.";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            CycleStatus = "Cycle unavailable. Check the options folder and close any duplicate Manager.";
+        }
+        finally
+        {
+            _cycleCts = null;
+            CycleRunning = false;
+        }
+    }
+
+    private static async Task RunCycleAsync(IProgress<string> progress, CancellationToken token)
+    {
+        using var driver = new NachtuaJoeCycle.Manager(Path.Combine(ClientFileSources.SkuaOptionsDIR, "Army", "JoeCycle"));
+        string previous = "";
+        while (true)
+        {
+            token.ThrowIfCancellationRequested();
+            driver.Tick();
+            if (previous != driver.Status) progress.Report(previous = driver.Status);
+            await Task.Delay(350, token).ConfigureAwait(false);
+        }
+    }
+
+    [RelayCommand]
+    private void StopCycle() => _cycleCts?.Cancel();
 
     private ArmyQueueStepViewModel? _pendingScriptTargetStep;
     private ArmyQueueMemberViewModel? _pendingScriptTargetMember;
@@ -671,6 +725,11 @@ public partial class ArmyQueueViewModel : ObservableRecipient
 
     public async Task StartQueueAsync(bool isAutomated = false)
     {
+        if (CycleRunning)
+        {
+            if (isAutomated) throw new InvalidOperationException("The daily carry cycle is active.");
+            return;
+        }
         if (IsRunning)
             return;
 

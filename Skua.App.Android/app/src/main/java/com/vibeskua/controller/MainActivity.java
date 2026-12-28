@@ -241,7 +241,7 @@ public class MainActivity extends AppCompatActivity {
         currentPort = prefs.getInt(KEY_PORT, 8088);
         isStreamerMode = prefs.getBoolean(KEY_STREAMER_MODE, false);
 
-        AppLogger.i("App", "VibeSkua Remote started. Saved host: '" + currentHost + "'");
+        AppLogger.i("App", "Nachtua Remote started. Saved host: '" + currentHost + "'");
 
         initViews();
         setupListeners();
@@ -1476,7 +1476,7 @@ public class MainActivity extends AppCompatActivity {
                 pollArmyQueue();
                 updateAccountPill();
                 if (manualClick) {
-                    Toast.makeText(MainActivity.this, "Connected to VibeSkua!", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, "Connected to Nachtua!", Toast.LENGTH_SHORT).show();
                 }
             }
 
@@ -1494,7 +1494,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void performLanScan() {
-        Toast.makeText(this, "Scanning local network for VibeSkua...", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "Scanning local network for Nachtua...", Toast.LENGTH_SHORT).show();
         btnScanLan.setText("Scanning...");
         btnScanLan.setEnabled(false);
 
@@ -1506,7 +1506,7 @@ public class MainActivity extends AppCompatActivity {
                 btnScanLan.setText("SCAN NETWORK FOR SKUA");
                 btnScanLan.setEnabled(true);
                 editHost.setText(foundHost);
-                Toast.makeText(MainActivity.this, "Found VibeSkua at " + foundHost + "!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(MainActivity.this, "Found Nachtua at " + foundHost + "!", Toast.LENGTH_SHORT).show();
                 connectToServer(true);
             }
 
@@ -1514,7 +1514,7 @@ public class MainActivity extends AppCompatActivity {
             public void onError(Exception error) {
                 btnScanLan.setText("SCAN NETWORK FOR SKUA");
                 btnScanLan.setEnabled(true);
-                Toast.makeText(MainActivity.this, "No VibeSkua instances found on LAN", Toast.LENGTH_SHORT).show();
+                Toast.makeText(MainActivity.this, "No Nachtua instances found on LAN", Toast.LENGTH_SHORT).show();
             }
         });
     }
@@ -2332,7 +2332,7 @@ public class MainActivity extends AppCompatActivity {
         if (btnCopyLogs != null) {
             btnCopyLogs.setOnClickListener(v -> {
                 ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                ClipData clip = ClipData.newPlainText("VibeSkua Logs", tvLogsContent.getText().toString());
+                ClipData clip = ClipData.newPlainText("Nachtua Logs", tvLogsContent.getText().toString());
                 clipboard.setPrimaryClip(clip);
                 Toast.makeText(this, "Logs copied to clipboard", Toast.LENGTH_SHORT).show();
             });
@@ -3438,7 +3438,7 @@ public class MainActivity extends AppCompatActivity {
 
     // HIGH IMPORTANCE NOTIFICATIONS & BACKGROUND MONITORING
     private static final String NOTIF_CHANNEL_ID = "vibeskua_alerts";
-    private static final String NOTIF_CHANNEL_NAME = "VibeSkua Bot Alerts";
+    private static final String NOTIF_CHANNEL_NAME = "Nachtua Bot Alerts";
 
     private void createNotificationChannel() {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
@@ -3485,7 +3485,7 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
         }
-        showNotification("VibeSkua Alert - Test Notification", "Push notifications are active and functioning properly!", (int) System.currentTimeMillis());
+        showNotification("Nachtua Alert - Test Notification", "Push notifications are active and functioning properly!", (int) System.currentTimeMillis());
         Toast.makeText(this, "Test notification dispatched", Toast.LENGTH_SHORT).show();
     }
 

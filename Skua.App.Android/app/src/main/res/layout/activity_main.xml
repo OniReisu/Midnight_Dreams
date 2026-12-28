@@ -24,7 +24,7 @@
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:src="@mipmap/ic_launcher"
-            android:contentDescription="VibeSkua Logo"
+            android:contentDescription="Nachtua Logo"
             android:layout_marginEnd="6dp" />
 
         <!-- App Title -->
@@ -1241,7 +1241,7 @@
                             android:id="@+id/tvEmptyArmyQueue"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="No squads configured in VibeSkua Manager."
+                            android:text="No squads configured in Nachtua Manager."
                             android:textColor="@color/text_muted"
                             android:textSize="12sp"
                             android:gravity="center"

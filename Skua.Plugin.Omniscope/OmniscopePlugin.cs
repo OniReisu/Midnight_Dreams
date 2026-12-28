@@ -15,12 +15,12 @@ public sealed class OmniscopePlugin : ISkuaPlugin
     private OmniscopeWindow? _window;
 
     public string Name => "OMNISCOPE";
-    public string Author => "VibeSkua";
+    public string Author => "Nachtua";
     public string Description => "Live game-state intelligence and world inspection.";
     public List<IOption>? Options => [];
 
     /// <summary>
-    /// Registers the OMNISCOPE launcher with the VibeSkua plugin menu.
+    /// Registers the OMNISCOPE launcher with the Nachtua plugin menu.
     /// </summary>
     public void Load(IServiceProvider provider, IPluginHelper helper)
     {

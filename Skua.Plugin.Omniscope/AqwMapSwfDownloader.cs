@@ -5,7 +5,7 @@ namespace Skua.Plugin.Omniscope;
 
 /// <summary>
 /// Resolves and downloads the SWF for the map currently joined in AQW.
-/// Uses the same gamefiles/maps endpoint as VibeSkua's existing map-item indexer.
+/// Uses the same gamefiles/maps endpoint as Nachtua's existing map-item indexer.
 /// </summary>
 internal static class AqwMapSwfDownloader
 {
@@ -21,7 +21,7 @@ internal static class AqwMapSwfDownloader
     /// <summary>
     /// Returns a valid local map SWF, downloading and caching it when it is not already present.
     /// </summary>
-    /// <param name="mapFilePath">The map SWF path exposed by VibeSkua's map interface.</param>
+    /// <param name="mapFilePath">The map SWF path exposed by Nachtua's map interface.</param>
     /// <param name="cancellationToken">Token used to cancel the download.</param>
     /// <returns>The absolute path to the local map SWF.</returns>
     public static async Task<string> DownloadAsync(string mapFilePath, CancellationToken cancellationToken = default)

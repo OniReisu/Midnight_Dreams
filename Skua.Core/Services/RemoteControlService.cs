@@ -44,7 +44,7 @@ public class ChatMessageDto
 }
 
 /// <summary>
-/// Embedded HTTP REST server and remote controller for VibeSkua.
+/// Embedded HTTP REST server and remote controller for Nachtua.
 /// Allows Android mobile controllers, web browsers, and LAN dashboards to monitor and operate the bot.
 /// </summary>
 public class RemoteControlService : IRemoteControlService
@@ -714,7 +714,7 @@ public class RemoteControlService : IRemoteControlService
                     await SendJsonResponseAsync(stream, 200, new
                     {
                         status = "ok",
-                        app = IsManagerMode ? "VibeSkua.Manager" : "VibeSkua",
+                        app = IsManagerMode ? "Nachtua.Manager" : "Nachtua",
                         version = ClientFileSources.AssemblyVersion,
                         port = _port,
                         is_host = true,
@@ -902,7 +902,7 @@ public class RemoteControlService : IRemoteControlService
                     {
                         is_running = false,
                         is_paused = false,
-                        status = "Army Queue available via VibeSkua Manager",
+                        status = "Army Queue available via Nachtua Manager",
                         steps = new object[0],
                         presets = new object[0]
                     }).ConfigureAwait(false);
@@ -1244,7 +1244,7 @@ public class RemoteControlService : IRemoteControlService
                     await SendJsonResponseAsync(stream, 200, new
                     {
                         status = "ok",
-                        app = "VibeSkua",
+                        app = "Nachtua",
                         version = ClientFileSources.AssemblyVersion,
                         port = _port,
                         timestamp = DateTime.UtcNow
@@ -1693,7 +1693,7 @@ public class RemoteControlService : IRemoteControlService
             var p = System.Diagnostics.Process.GetProcessById(pid);
             if (p.HasExited) return false;
             string name = p.ProcessName;
-            return name.Contains("VibeSkua", StringComparison.OrdinalIgnoreCase)
+            return name.Contains("Nachtua", StringComparison.OrdinalIgnoreCase)
                 || name.Contains("Skua", StringComparison.OrdinalIgnoreCase)
                 || name.Contains("dotnet", StringComparison.OrdinalIgnoreCase);
         }
@@ -1958,7 +1958,7 @@ public class RemoteControlService : IRemoteControlService
 
         return new
         {
-            app = "VibeSkua",
+            app = "Nachtua",
             version = ClientFileSources.AssemblyVersion,
             logged_in = loggedIn || (hp > 0 && username != "Waiting for game tab..."),
             playing = playing || (hp > 0 && username != "Waiting for game tab..."),
@@ -2030,7 +2030,7 @@ public class RemoteControlService : IRemoteControlService
         bool playing = bot?.Player != null && bot.Player.Playing;
 
         string username = bot?.Player?.Username?.Trim('\"') ?? "Unknown";
-        if (username == "loginInfo.strUsername" || string.IsNullOrWhiteSpace(username) || username == "Unknown" || username == "VibeSkua Bot")
+        if (username == "loginInfo.strUsername" || string.IsNullOrWhiteSpace(username) || username == "Unknown" || username == "Nachtua Bot")
         {
             try
             {
@@ -2045,7 +2045,7 @@ public class RemoteControlService : IRemoteControlService
             catch { }
         }
         if (username == "loginInfo.strUsername" || string.IsNullOrWhiteSpace(username))
-            username = bot?.Servers?.CachedUsername ?? "VibeSkua Bot";
+            username = bot?.Servers?.CachedUsername ?? "Nachtua Bot";
 
         int level = bot?.Player?.Level ?? 0;
         int hp = bot?.Player?.Health ?? 0;
@@ -2093,7 +2093,7 @@ public class RemoteControlService : IRemoteControlService
             {
                 try { coins = bot.Flash.GetGameObject<int>("world.myAvatar.objData.intCoins"); } catch { }
             }
-            if (string.IsNullOrWhiteSpace(username) || username == "loginInfo.strUsername" || username == "Unknown" || username == "VibeSkua Bot")
+            if (string.IsNullOrWhiteSpace(username) || username == "loginInfo.strUsername" || username == "Unknown" || username == "Nachtua Bot")
             {
                 try
                 {
@@ -2159,7 +2159,7 @@ public class RemoteControlService : IRemoteControlService
             {
                 using var doc = JsonDocument.Parse(File.ReadAllText(locFile));
                 var root = doc.RootElement;
-                if ((string.IsNullOrWhiteSpace(username) || username == "Unknown" || username == "VibeSkua Bot" || username == "loginInfo.strUsername") &&
+                if ((string.IsNullOrWhiteSpace(username) || username == "Unknown" || username == "Nachtua Bot" || username == "loginInfo.strUsername") &&
                     root.TryGetProperty("Username", out var uProp) && !string.IsNullOrWhiteSpace(uProp.GetString()))
                 {
                     username = uProp.GetString()!;
@@ -2198,7 +2198,7 @@ public class RemoteControlService : IRemoteControlService
         if (maxMp <= 0)
             maxMp = mp > 0 ? mp : 100;
 
-        if (hp > 0 && !string.IsNullOrWhiteSpace(username) && username != "Unknown" && username != "VibeSkua Bot")
+        if (hp > 0 && !string.IsNullOrWhiteSpace(username) && username != "Unknown" && username != "Nachtua Bot")
         {
             loggedIn = true;
             playing = true;
@@ -2356,7 +2356,7 @@ public class RemoteControlService : IRemoteControlService
 
         return new
         {
-            app = "VibeSkua",
+            app = "Nachtua",
             version = ClientFileSources.AssemblyVersion,
             logged_in = loggedIn,
             playing = playing,
@@ -2951,7 +2951,7 @@ public class RemoteControlService : IRemoteControlService
             if (exePath.EndsWith("dotnet.exe", StringComparison.OrdinalIgnoreCase) || exePath.EndsWith("dotnet", StringComparison.OrdinalIgnoreCase))
             {
                 psi.FileName = exePath;
-                psi.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "VibeSkua.dll"));
+                psi.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "Nachtua.dll"));
             }
             else
             {
@@ -4230,7 +4230,7 @@ public class RemoteControlService : IRemoteControlService
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>VibeSkua Remote Dashboard</title>
+    <title>Nachtua Remote Dashboard</title>
     <style>
         :root {
             --bg-dark: #0a0a0a;
@@ -4305,7 +4305,7 @@ public class RemoteControlService : IRemoteControlService
 </head>
 <body>
     <div class="header">
-        <h1>VibeSkua Remote <span class="badge" id="botServerBadge">Connected</span></h1>
+        <h1>Nachtua Remote <span class="badge" id="botServerBadge">Connected</span></h1>
         <div id="uptimeDisplay" style="color: var(--text-muted); font-size: 0.85rem;">00:00:00</div>
     </div>
 

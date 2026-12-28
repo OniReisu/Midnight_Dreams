@@ -299,11 +299,7 @@ public sealed partial class AccountManagerViewModel : BotControlViewModelBase
         if (_dialogService.ShowMessageBox(message, "Confirm Account Removal", true) != true)
             return;
 
-        foreach (IAccountItemViewModel acc in toRemove)
-            _RemoveAccountInternal(acc);
-
-        _SaveAccounts();
-        _SaveGroups();
+        CommitConfirmedRemoval(toRemove);
     }
 
     [RelayCommand]
@@ -375,9 +371,25 @@ public sealed partial class AccountManagerViewModel : BotControlViewModelBase
         if (_dialogService.ShowMessageBox(message, "Confirm Account Removal", true) != true)
             return;
 
-        _RemoveAccountInternal(account);
-        _SaveAccounts();
-        _SaveGroups();
+        CommitConfirmedRemoval(new[] { account });
+    }
+
+    private void CommitConfirmedRemoval(IEnumerable<IAccountItemViewModel> selection)
+    {
+        var accounts = selection.ToArray();
+        bool saved = false;
+        PerformInternalSettingsChange(() =>
+        {
+            if (_settingsService is global::Skua.Manager.Avalonia.Services.SettingsService manager)
+                saved = manager.RemoveConfirmedAccounts(accounts.Select(a => a.Username));
+        });
+        if (!saved)
+        {
+            ReloadAccountsAndGroups();
+            _dialogService.ShowMessageBox("The saved list changed or could not be written. Please check the reloaded list.", "Remove Accounts");
+            return;
+        }
+        foreach (var item in accounts) _RemoveAccountInternal(item);
     }
 
     private void _RemoveAccountInternal(IAccountItemViewModel account)
@@ -435,7 +447,15 @@ public sealed partial class AccountManagerViewModel : BotControlViewModelBase
     }
 
 
-    private void _LaunchAcc(string username, string password, string? displayName = null, bool? withScript = null, string? hostInstanceId = null)
+    internal bool Recover(RecoveryTab tab)
+    {
+        var account = Accounts.FirstOrDefault(a => string.Equals(a.Username, tab.Username, StringComparison.OrdinalIgnoreCase));
+        if (account == null || string.IsNullOrWhiteSpace(account.Password) || !File.Exists(tab.RunningPath))
+            return false;
+        return _LaunchAcc(account.Username, account.Password, account.DisplayName, true, tab.HostInstanceId, tab);
+    }
+
+    private bool _LaunchAcc(string username, string password, string? displayName = null, bool? withScript = null, string? hostInstanceId = null, RecoveryTab? recovery = null)
     {
         try
         {
@@ -448,7 +468,7 @@ public sealed partial class AccountManagerViewModel : BotControlViewModelBase
                     "-p",
                     password,
                     "-s",
-                    SelectedServer?.Name ?? "Twilly"
+                    recovery?.Server ?? SelectedServer?.Name ?? "Twilly"
                 },
                 WorkingDirectory = SkuaExecutableLocator.WorkingDirectory
             };
@@ -465,7 +485,9 @@ public sealed partial class AccountManagerViewModel : BotControlViewModelBase
             }
 
             bool shouldUseScript = withScript == true;
-            if (shouldUseScript && !string.IsNullOrEmpty(ScriptPath))
+            if (recovery != null)
+                recovery.AddScriptArguments(psi);
+            else if (shouldUseScript && !string.IsNullOrEmpty(ScriptPath))
             {
                 psi.ArgumentList.Add("--run-script");
                 psi.ArgumentList.Add(ScriptPath);
@@ -476,12 +498,15 @@ public sealed partial class AccountManagerViewModel : BotControlViewModelBase
             {
                 string accountName = !string.IsNullOrWhiteSpace(displayName) ? displayName : username;
                 StrongReferenceMessenger.Default.Send(new AddProcessMessage(process, accountName));
+                return true;
             }
         }
         catch (Exception ex)
         {
-            _dialogService.ShowMessageBox($"Error while starting process: {ex.Message}", "Launch Error");
+            if (recovery == null)
+                _dialogService.ShowMessageBox($"Error while starting process: {ex.Message}", "Launch Error");
         }
+        return false;
     }
 
     // Group Management

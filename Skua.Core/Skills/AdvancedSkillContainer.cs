@@ -36,8 +36,7 @@ public class AdvancedSkillContainer : ObservableRecipient, IAdvancedSkillContain
         }
         LoadSkills();
 
-        // Refresh source skills in the background on startup so users receive new classes without deleting local files.
-        _ = RefreshDefaultSkillsAsync();
+        // Advanced skill set refresh is user-initiated; do not fetch or apply it during startup.
     }
 
     private static async Task WriteFileAtomicallyAsync(string filePath, string contents)

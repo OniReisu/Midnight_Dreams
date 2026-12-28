@@ -92,7 +92,7 @@ if "%BUILDPROJECT_BRANCH%"=="main" (
 )
 
 echo Closing any running instances...
-for %%P in (VibeSkua.exe VibeSkua.Manager.exe Skua.exe Skua.Manager.exe) do taskkill /IM "%%P" /F >nul 2>&1
+for %%P in (Nachtua.exe Nachtua.Manager.exe Skua.exe Skua.Manager.exe) do taskkill /IM "%%P" /F >nul 2>&1
 
 if not exist "Build" (
     echo Preparing Build folder...
@@ -121,18 +121,18 @@ if not exist "Build\plugins\Skua.Plugin.Omniscope.dll" (
 echo Compiling AS3 once, then packaging and organizing output to match WPF release structure...
 powershell -NoProfile -ExecutionPolicy Bypass -File "BuildTools\package-build.ps1"
 if errorlevel 1 goto :Failure
-if not exist "Build\VibeSkua.exe" (
-    echo Build completed without producing Build\VibeSkua.exe.
+if not exist "Build\Nachtua.exe" (
+    echo Build completed without producing Build\Nachtua.exe.
     goto :Failure
 )
 
 echo.
 echo ==========================================================
-echo Fast Build complete! Launching VibeSkua...
+echo Fast Build complete! Launching Nachtua...
 echo ==========================================================
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $exe=Join-Path $env:BUILDPROJECT_ROOT 'Build\VibeSkua.exe'; $process=Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru; Start-Sleep -Milliseconds 500; if ($process.HasExited) { exit 1 }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $exe=Join-Path $env:BUILDPROJECT_ROOT 'Build\Nachtua.exe'; $process=Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru; Start-Sleep -Milliseconds 500; if ($process.HasExited) { exit 1 }"
 if errorlevel 1 (
-    echo VibeSkua could not be started. Launch Build\VibeSkua.exe manually to inspect startup errors.
+    echo Nachtua could not be started. Launch Build\Nachtua.exe manually to inspect startup errors.
     goto :Failure
 )
 set "BUILD_EXIT_CODE=0"

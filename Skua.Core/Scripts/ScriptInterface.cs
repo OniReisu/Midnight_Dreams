@@ -24,6 +24,7 @@ public class ScriptInterface : IScriptInterface, IScriptInterfaceManager, IDispo
     private readonly IDialogService _dialogService;
     private readonly ISettingsService _settingsService;
     private bool _playerDead;
+    private readonly FrostvalGifts _gifts = new(Path.Combine(ClientFileSources.SkuaOptionsDIR,"FrostvalACs"));
 
     // Only treat socket loss as an unexpected disconnect after authentication has succeeded.
     // This prevents the watchdog from taking over while a user is still logging in manually.
@@ -317,6 +318,8 @@ public class ScriptInterface : IScriptInterface, IScriptInterfaceManager, IDispo
                         return;
                     }
 
+                    if (_gifts.NeedsIdentity)
+                        _gifts.Identify(Flash.GetGameObject<string>("world.myAvatar.objData.strUsername"), DateTimeOffset.UtcNow);
                     InventoryItem? equippedClass = Inventory.Items?.Find(item => item is { Equipped: true, Category: ItemCategory.Class });
                     // iCurCP is progress within the current class rank; iCPToRank is that rank's point requirement.
                     int currentClassPoints = Flash.GetGameObject<int>("world.myAvatar.objData.iCurCP", 0);
@@ -368,6 +371,7 @@ public class ScriptInterface : IScriptInterface, IScriptInterfaceManager, IDispo
                     }
                 }
 
+                _limit.LimitedRun("cooldown-stall", 250, CheckCooldowns);
                 _limit.LimitedRun("kicked", 1000, () =>
                 {
                     if (Player.Kicked && !_waitForLogin && !Servers.IsIntentionalLogout && Options.AutoRelogin)
@@ -519,6 +523,7 @@ public class ScriptInterface : IScriptInterface, IScriptInterfaceManager, IDispo
                 break;
 
             case "connectionLost":
+                _gifts.Exit();
                 if (!_watchdogSessionEstablished)
                 {
                     Log("Flash socket connection lost during login; leaving the current login attempt alone.");
@@ -535,6 +540,7 @@ public class ScriptInterface : IScriptInterface, IScriptInterfaceManager, IDispo
             case "userIntentionalAction":
                 if (args is { Length: > 0 } && args[0] is string action)
                 {
+                    if (action is "logout" or "changeServer") _gifts.Exit();
                     switch (action)
                     {
                         case "logout":
@@ -740,6 +746,11 @@ public class ScriptInterface : IScriptInterface, IScriptInterfaceManager, IDispo
                 else if (type is not null and "str")
                 {
                     string cmd = data[0];
+                    // Observe the original server notice once, before any script
+                    // subscribes. Never inspect player chat or reconstructed packets.
+                    if (cmd is "server" or "warning" or "popup" &&
+                        (object)data is Newtonsoft.Json.Linq.JArray fields && fields.Count > 2)
+                        _gifts.Notice(cmd, fields[2]?.ToString(), DateTimeOffset.UtcNow);
                     switch (cmd)
                     {
                         case "popup":
@@ -753,6 +764,8 @@ public class ScriptInterface : IScriptInterface, IScriptInterfaceManager, IDispo
                             break;
 
                         case "loginResponse":
+                            if (!_gifts.NeedsIdentity) _gifts.Exit();
+                            _gifts.Identify(Convert.ToString((object)data[4]), DateTimeOffset.UtcNow);
                             _playerDead = false;
                             _watchdogSessionEstablished = true;
                             if (Flash.IsWorldLoaded)
@@ -831,6 +844,7 @@ public class ScriptInterface : IScriptInterface, IScriptInterfaceManager, IDispo
                     case "cmd":
                         if (parts.Length >= 5 && parts[4] == "logout")
                         {
+                            _gifts.Exit();
                             if (_waitForLogin)
                             {
                                 break;
@@ -875,9 +889,92 @@ public class ScriptInterface : IScriptInterface, IScriptInterfaceManager, IDispo
         _watchdogSessionEstablished = false;
     }
 
-    private async Task OnLogout(bool logoutNotified)
+    private readonly CooldownWatch _cooldowns = new();
+    private long _nextCooldownRead;
+
+    private void CheckCooldowns()
     {
-        if (!Options.AutoRelogin || _waitForLogin || Servers.IsIntentionalLogout)
+        long ticks = Environment.TickCount64;
+        if (ticks < _nextCooldownRead) return;
+        _nextCooldownRead = ticks + 2000;
+        try
+        {
+            if (!Manager.ScriptRunning || Manager.ShouldExit || Manager is not ScriptManager manager ||
+                manager.ScriptPaused || _waitForLogin || Servers.IsIntentionalLogout || Servers.IsReloginInProgress ||
+                !Player.Playing || !Player.Alive || !Player.InCombat || !Player.HasTarget || Player.Target?.HP is not > 0)
+            {
+                _cooldowns.Reset();
+                return;
+            }
+
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var gcdEnd = Flash.GetGameObject<double>("world.GCDTS") + Flash.GetGameObject<double>("world.GCD");
+            if (gcdEnd > now && gcdEnd < now + 5000)
+            {
+                // Retry just beyond the shared lockout. A different skill cast must
+                // not keep the detector synchronized to the global cooldown.
+                _nextCooldownRead = ticks + (long)Math.Ceiling(gcdEnd - now) + 50;
+                return;
+            }
+
+            var active = Newtonsoft.Json.Linq.JArray.Parse(Flash.GetGameObject("world.actions.active"));
+            var haste = Flash.GetGameObject<double>("world.myAvatar.dataLeaf.sta.$tha");
+            var name = Player.Username;
+            var className = Player.CurrentClass?.Name;
+            var run = manager.GetScriptCorrelationId();
+            if (string.IsNullOrWhiteSpace(run) || string.IsNullOrWhiteSpace(className))
+            {
+                _cooldowns.Reset();
+                return;
+            }
+
+            string session = $"{name}|{className}|{Map.Name}|{run}";
+            var result = _cooldowns.Observe(ticks, session, active, now, haste, Player.Mana, false,
+                Skills.CanUseSkill, () => Self.Auras.Any(a => CooldownWatch.IsControl(a.Category, a.Name)));
+            if (result == default) return;
+
+            void Report(int mask, string detail)
+            {
+                var message = $"[Cooldown] {name} ({className}) key{((mask & (mask-1)) == 0 ? "" : "s")} {CooldownWatch.Keys(mask)}. {detail}";
+                Log(message);
+                try { File.AppendAllText(Path.Combine(ClientFileSources.SkuaDIR, "CooldownWatch.log"),
+                        $"{DateTimeOffset.Now:O} {message}{Environment.NewLine}"); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+
+            if (result.Suspect != 0) Report(result.Suspect, "Unavailable for 15s past expected readiness. Watching.");
+            if (result.Warning != 0) Report(result.Warning, "Possible stall after 30s. Continuing to monitor.");
+            if (result.Confirm == 0) return;
+
+            bool enabled = false;
+            try
+            {
+                var path = Path.Combine(ClientFileSources.SkuaOptionsDIR, $"CBO_Storage({name}).txt");
+                enabled = File.Exists(path) && CooldownWatch.OptIn(File.ReadLines(path));
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+
+            bool relog = enabled && manager.CanResumeCooldownRun && run == manager.GetScriptCorrelationId() &&
+                !_waitForLogin && !Servers.IsIntentionalLogout && !Servers.IsReloginInProgress &&
+                Player.Playing && Player.InCombat && Player.Alive && Player.Username == name &&
+                Player.CurrentClass?.Name == className && _cooldowns.Reserve(ticks);
+            string reason = (result.Confirm & (result.Confirm - 1)) == 0 ? "Single skill stalled for 60s." : "Multiple skills stalled for 30s each.";
+            Report(result.Confirm, reason + (relog ? " Starting full relog." : enabled ?
+                " Relog skipped by safety checks or rate limit." : " Report only. Full relog is off."));
+            if (relog) BeginLogout(cooldown: true);
+        }
+        catch (Exception ex)
+        {
+            _cooldowns.Reset();
+            Trace.WriteLine($"Cooldown sample unavailable: {ex.GetType().Name}");
+        }
+    }
+
+    private async Task OnLogout(bool logoutNotified, bool cooldown = false)
+    {
+        if ((!Options.AutoRelogin && !cooldown) || _waitForLogin || Servers.IsIntentionalLogout)
             return;
 
         if (_reloginTask is { IsCompleted: false })
@@ -924,11 +1021,11 @@ public class ScriptInterface : IScriptInterface, IScriptInterfaceManager, IDispo
         }
     }
 
-    private async void BeginLogout(bool logoutNotified = false)
+    private async void BeginLogout(bool logoutNotified = false, bool cooldown = false)
     {
         try
         {
-            await OnLogout(logoutNotified);
+            await OnLogout(logoutNotified, cooldown);
         }
         catch (OperationCanceledException)
         {
@@ -1001,6 +1098,7 @@ public class ScriptInterface : IScriptInterface, IScriptInterfaceManager, IDispo
             {
                 // Unsubscribe from Flash events
                 Flash.FlashCall -= HandleFlashCall;
+                _gifts.Flush();
                 Messenger.Unregister<LogoutRequestedMessage, int>(this, (int)MessageChannels.GameEvents);
 
                 // Cancel and clean up the script interface thread

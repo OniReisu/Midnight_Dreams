@@ -106,10 +106,23 @@ public class ScriptInfo
         get
         {
             if (!Downloaded) return false;
-            if (LocalSize != Size) return true;
-            if (!string.IsNullOrEmpty(Sha256) && LocalSha256 != null)
-                return !string.Equals(LocalSha256, Sha256, StringComparison.OrdinalIgnoreCase);
-            return false;
+            if (string.IsNullOrEmpty(Sha256)) return LocalSize != Size;
+            var hash = LocalSha256;
+            if (string.Equals(hash, Sha256, StringComparison.OrdinalIgnoreCase)) return false;
+            // A protected local patch is current only for the exact installed and upstream hashes.
+            try
+            {
+                var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "NachtuaCoreSync", "installed.json");
+                if (File.Exists(path))
+                {
+                    using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(path));
+                    if (json.RootElement.TryGetProperty(FilePath.Replace('\\','/'), out var pair)
+                        && pair[0].GetString() == Sha256 && pair[1].GetString() == hash) return false;
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { }
+            return true;
         }
     }
 

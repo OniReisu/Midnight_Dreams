@@ -15,7 +15,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public class AppLogger {
 
-    public static final String TAG = "VibeSkua";
+    public static final String TAG = "Nachtua";
     private static final int MAX_LOG_ENTRIES = 500;
 
     public static class LogEntry {

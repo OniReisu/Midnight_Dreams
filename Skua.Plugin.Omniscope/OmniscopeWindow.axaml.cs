@@ -19,7 +19,7 @@ using Skua.Core.Models.Shops;
 namespace Skua.Plugin.Omniscope;
 
 /// <summary>
-/// Displays live, read-only game telemetry using the public VibeSkua scripting interfaces.
+/// Displays live, read-only game telemetry using the public Nachtua scripting interfaces.
 /// </summary>
 public partial class OmniscopeWindow : Window
 {
@@ -1260,7 +1260,7 @@ public partial class OmniscopeWindow : Window
             $"Quest Name: {questName}{Environment.NewLine}" +
             $"Map: {mapName}{Environment.NewLine}" +
             $"Map File: {mapFilePath}{Environment.NewLine}" +
-            $"{Environment.NewLine}This association was extracted from VibeSkua's saved map-SWF index.";
+            $"{Environment.NewLine}This association was extracted from Nachtua's saved map-SWF index.";
         return new GameDataRecord
         {
             Category = "MAP ITEM",

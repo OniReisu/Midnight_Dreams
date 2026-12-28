@@ -7,6 +7,7 @@ using Skua.Core.Models;
 using Skua.Shared.Avalonia.ViewModels;
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -35,12 +36,7 @@ public partial class ScriptUpdaterViewModel : BotControlViewModelBase
     [ObservableProperty]
     private bool _isBusy;
 
-    protected override void OnDeactivated()
-    {
-        StrongReferenceMessenger.Default.UnregisterAll(this);
-        base.OnDeactivated();
-    }
-
+    // This singleton also handles tray commands while another tab is selected.
     private async void ReceiveUpdateScriptsMessage(ScriptUpdaterViewModel recipient, UpdateScriptsMessage message)
     {
         if (message.Reset)
@@ -53,6 +49,22 @@ public partial class ScriptUpdaterViewModel : BotControlViewModelBase
     }
 
     [RelayCommand]
+    public async Task PreviewScripts(CancellationToken token)
+    {
+        if (IsBusy) return;
+        IsBusy = true;
+        try
+        {
+            Status = "Checking the catalogue...";
+            await _scriptsService.RefreshScriptsAsync(_progress, token);
+            var preview = await Skua.Core.Services.ProtectedScripts.RunAsync(_scriptsService.Scripts, "preview", token);
+            Status = preview.Length <= 800 ? preview : preview[..800] + "\nFull list in NachtuaCoreSync/preview.txt";
+        }
+        catch (Exception ex) { Status = ex.Message; }
+        finally { IsBusy = false; }
+    }
+
+    [RelayCommand]
     public async Task ResetScripts(CancellationToken token)
     {
         if (IsBusy) return;
@@ -60,37 +72,8 @@ public partial class ScriptUpdaterViewModel : BotControlViewModelBase
         Status = "Resetting scripts...";
         try
         {
-            string skuaPath = ClientFileSources.SkuaScriptsDIR;
-            
-            // Defensive deletion: retry to overcome transient OS file locks or dangling file handles
-            int retries = 5;
-            while (retries > 0)
-            {
-                try
-                {
-                    if (Directory.Exists(skuaPath))
-                        Directory.Delete(skuaPath, true);
-                    break; // Success
-                }
-                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-                {
-                    retries--;
-                    if (retries == 0) throw;
-                    
-                    // Force GC to clean up any dangling file streams from the script parser
-                    GC.Collect();
-                    GC.WaitForPendingFinalizers();
-                    await Task.Delay(300, token);
-                }
-            }
-
-            if (!Directory.Exists(skuaPath))
-                Directory.CreateDirectory(skuaPath);
-
-            if (File.Exists(ClientFileSources.SkuaScriptsCommitFile))
-                File.Delete(ClientFileSources.SkuaScriptsCommitFile);
-
-            await UpdateScriptsCore(token);
+            // Repair catalogue files only. Never delete the Scripts directory.
+            await UpdateScriptsCore(token, true);
         }
         catch (Exception ex)
         {
@@ -116,15 +99,15 @@ public partial class ScriptUpdaterViewModel : BotControlViewModelBase
         }
     }
 
-    private async Task UpdateScriptsCore(CancellationToken token)
+    private async Task UpdateScriptsCore(CancellationToken token, bool repair = false)
     {
         try
         {
             await _scriptsService.RefreshScriptsAsync(_progress, token);
 
-            int count = await Task.Run(async () => await _scriptsService.DownloadAllWhereAsync(s => !s.Downloaded || s.Outdated));
-            ProgressStatus = $"Downloaded {count} scripts.";
-            Status = "Scripts are up to date.";
+            var targets = await Task.Run(() => _scriptsService.Scripts.Where(s => repair || !s.Downloaded || s.Outdated).ToArray(), token);
+            ProgressStatus = "Verifying backup, patches and staged scripts...";
+            Status = await Skua.Core.Services.ProtectedScripts.RunAsync(targets, repair ? "reset" : "apply", token);
         }
         catch (OperationCanceledException)
         {

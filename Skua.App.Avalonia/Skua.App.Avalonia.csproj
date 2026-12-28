@@ -9,8 +9,8 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <ApplicationIcon>../Skua.Shared.Avalonia/Assets/SkuaClientIcon.ico</ApplicationIcon>
         <ApplicationManifest>app.manifest</ApplicationManifest>
-        <AssemblyName>VibeSkua</AssemblyName>
-        <AssemblyTitle>VibeSkua</AssemblyTitle>
+        <AssemblyName>Nachtua</AssemblyName>
+        <AssemblyTitle>Nachtua</AssemblyTitle>
         <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     </PropertyGroup>
 

@@ -36,10 +36,11 @@ public class UnifiedSettingsService
                 return;
 
             _currentRole = role;
+            bool held = false;
 
             try
             {
-                _fileMutex.WaitOne();
+                held = AcquireFileMutex();
 
                 if (!File.Exists(ClientFileSources.SkuaSettingsDIR))
                 {
@@ -50,21 +51,23 @@ public class UnifiedSettingsService
                 }
                 else
                 {
+                    _seenFile = true;
                     LoadSettings();
                 }
 
                 EnsureRoleDefaults();
+                RememberRoster();
                 _initialized = true;
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error initializing settings: {ex.Message}");
+                Audit("Initialization failed", ex);
                 _root = SettingsRoot.CreateDefaults();
                 _initialized = true;
             }
             finally
             {
-                _fileMutex.ReleaseMutex();
+                if (held) _fileMutex.ReleaseMutex();
             }
         }
     }
@@ -196,37 +199,138 @@ public class UnifiedSettingsService
         return defaultValue;
     }
 
+    // One transaction across every Manager and game client. Locking just the
+    // final rename let old processes replace the entire roster on an unrelated edit.
+    private bool _seenFile;
+    private HashSet<string> _knownNames = new(StringComparer.OrdinalIgnoreCase);
+    private void RememberRoster()
+    {
+        _knownNames = new(_root.Manager.ManagedAccounts.Keys, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private SettingsRoot CurrentForWrite()
+    {
+        if (!File.Exists(ClientFileSources.SkuaSettingsDIR))
+        {
+            if (_seenFile) throw new IOException("Existing settings unavailable.");
+            return SettingsRoot.CreateDefaults();
+        }
+        _seenFile = true;
+        return ReadSettingsFile() ?? throw new InvalidDataException("No settings object.");
+    }
+
+    private Dictionary<string, AccountData> MergeAccounts(
+        Dictionary<string, AccountData> disk, Dictionary<string, AccountData> proposed)
+    {
+        var merged = new Dictionary<string, AccountData>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in proposed)
+        {
+            if (string.IsNullOrWhiteSpace(entry.Key) || entry.Value == null)
+                continue;
+            if (disk.TryGetValue(entry.Key, out var saved))
+            {
+                // Client scripts edit tags only. Neither a stale client nor an
+                // empty password field should overwrite a working login.
+                if (_currentRole == AppRole.Client)
+                {
+                    saved.Tags = entry.Value.Tags ?? new();
+                    merged[entry.Key] = saved;
+                }
+                else
+                {
+                    if (string.IsNullOrEmpty(entry.Value.Password)) entry.Value.Password = saved.Password;
+                    merged[entry.Key] = entry.Value;
+                }
+            }
+            else if (_currentRole == AppRole.Manager && !_knownNames.Contains(entry.Key))
+                merged[entry.Key] = entry.Value;
+        }
+        // Missing rows are not delete commands. Retain new and filtered rows.
+        foreach (var entry in disk) merged.TryAdd(entry.Key, entry.Value);
+        return merged;
+    }
+
     public void Set<T>(string key, T value)
     {
         lock (_lock)
         {
-            PropertyInfo? sharedProp = FindPropertyByJsonName(_root.Shared.GetType(), key);
-            PropertyInfo? clientProp = FindPropertyByJsonName(_root.Client.GetType(), key);
-            PropertyInfo? managerProp = FindPropertyByJsonName(_root.Manager.GetType(), key);
-
-            object? previousSharedValue = sharedProp?.GetValue(_root.Shared);
-            object? previousClientValue = clientProp?.GetValue(_root.Client);
-            object? previousManagerValue = managerProp?.GetValue(_root.Manager);
-
+            bool held = false;
+            SettingsRoot previous = _root;
             try
             {
-                sharedProp?.SetValue(_root.Shared, value);
-                clientProp?.SetValue(_root.Client, value);
-                managerProp?.SetValue(_root.Manager, value);
-
+                held = AcquireFileMutex();
+                var current = CurrentForWrite();
+                var shared = FindPropertyByJsonName(current.Shared.GetType(), key);
+                var client = FindPropertyByJsonName(current.Client.GetType(), key);
+                var manager = FindPropertyByJsonName(current.Manager.GetType(), key);
+                if (shared == null && client == null && manager == null) return;
+                shared?.SetValue(current.Shared, value);
+                client?.SetValue(current.Client, value);
+                bool roster = manager?.Name == nameof(ManagerSettings.ManagedAccounts);
+                if (roster)
+                {
+                    if (value is not Dictionary<string, AccountData> rows) return;
+                    current.Manager.ManagedAccounts = MergeAccounts(current.Manager.ManagedAccounts, rows);
+                }
+                else manager?.SetValue(current.Manager, value);
+                _root = current;
                 SaveSettings();
+                if (roster) RememberRoster();
             }
             catch (Exception ex)
             {
-                // Keep the in-memory settings consistent with the last successfully persisted state.
-                sharedProp?.SetValue(_root.Shared, previousSharedValue);
-                clientProp?.SetValue(_root.Client, previousClientValue);
-                managerProp?.SetValue(_root.Manager, previousManagerValue);
-
-                Console.WriteLine($"Error setting value for key '{key}': {ex.Message}");
-                throw new InvalidOperationException($"Failed to save setting '{key}'.", ex);
+                _root = previous;
+                Audit("Save blocked", ex);
+                throw new InvalidOperationException("Could not save settings. Existing data preserved.");
             }
+            finally { if (held) _fileMutex.ReleaseMutex(); }
         }
+    }
+
+    // Only the Manager's two confirmed removal commands call this method.
+    // Delete from the latest file by identity, never by list position or omission.
+    public bool RemoveConfirmedAccounts(IEnumerable<string> names)
+    {
+        lock (_lock)
+        {
+            if (_currentRole != AppRole.Manager) return false;
+            var selected = names.Where(n => !string.IsNullOrWhiteSpace(n))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (selected.Count == 0) return false;
+            SettingsRoot previous = _root;
+            bool held = false;
+            try
+            {
+                held = AcquireFileMutex();
+                var current = CurrentForWrite();
+                if (!selected.All(current.Manager.ManagedAccounts.ContainsKey)) return false;
+                foreach (string name in selected) current.Manager.ManagedAccounts.Remove(name);
+                foreach (var group in current.Manager.AccountGroups ?? new())
+                    group.Accounts?.RemoveAll(selected.Contains);
+                _root = current;
+                SaveSettings();
+                RememberRoster();
+                Audit($"Confirmed removal count={selected.Count}");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _root = previous;
+                Audit("Removal failed", ex);
+                return false;
+            }
+            finally { if (held) _fileMutex.ReleaseMutex(); }
+        }
+    }
+
+    private void Audit(string action, Exception? failure = null)
+    {
+        try
+        {
+            File.AppendAllText(Path.Combine(ClientFileSources.SkuaDIR,"SettingsHealth.log"),
+                $"{DateTimeOffset.Now:O} {_currentRole} pid={Environment.ProcessId} {action} {failure?.GetType().Name}\n");
+        }
+        catch { /* Diagnostics must not change the outcome of a save. */ }
     }
 
     public SharedSettings GetShared()
@@ -556,30 +660,14 @@ public class UnifiedSettingsService
 
     private void LoadSettings()
     {
+        // A sharing violation is not evidence of corruption. Never remove the
+        // original or save defaults over it. Re-read before any later write.
         try
         {
-            if (File.Exists(ClientFileSources.SkuaSettingsDIR))
-            {
-                SettingsRoot? loaded = ReadSettingsFile();
-
-                if (loaded != null)
-                {
-                    _root = loaded;
-                    if (CleanupDeprecatedKeys())
-                        SaveSettings();
-                }
-                else
-                {
-                    _root = SettingsRoot.CreateDefaults();
-                }
-            }
+            _root = ReadSettingsFile() ?? throw new InvalidDataException();
+            if (CleanupDeprecatedKeys()) SaveSettings();
         }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error loading settings: {ex.Message}");
-            BackupCorruptFile();
-            _root = SettingsRoot.CreateDefaults();
-        }
+        catch (Exception ex) { Audit("Initial read failed", ex); }
     }
 
     /// <summary>
@@ -599,6 +687,8 @@ public class UnifiedSettingsService
         loaded.Shared ??= new SharedSettings();
         loaded.Client ??= new ClientSettings();
         loaded.Manager ??= new ManagerSettings();
+        if (loaded.Manager.ManagedAccounts == null)
+            throw new InvalidDataException("Invalid roster.");
 
         loaded.Shared.InitializeDefaults();
         loaded.Client.InitializeDefaults();
@@ -611,8 +701,7 @@ public class UnifiedSettingsService
         bool mutexAcquired = false;
         try
         {
-            _fileMutex.WaitOne();
-            mutexAcquired = true;
+            mutexAcquired = AcquireFileMutex();
 
             string tempFile = ClientFileSources.SkuaSettingsDIR + ".tmp";
 
@@ -622,6 +711,7 @@ public class UnifiedSettingsService
 
             // Replace the destination directly so a failed write does not delete the last good settings file.
             File.Move(tempFile, ClientFileSources.SkuaSettingsDIR, overwrite: true);
+            _seenFile = true;
 
             // Signal cross-process settings change event
             try
@@ -689,19 +779,7 @@ public class UnifiedSettingsService
         return changed;
     }
 
-    private void BackupCorruptFile()
-    {
-        try
-        {
-            if (File.Exists(ClientFileSources.SkuaSettingsDIR))
-            {
-                string backupPath = ClientFileSources.SkuaSettingsDIR + ".corrupt";
-                File.Copy(ClientFileSources.SkuaSettingsDIR, backupPath, overwrite: true);
-                File.Delete(ClientFileSources.SkuaSettingsDIR);
-            }
-        }
-        catch { }
-    }
+
 
     private JsonSerializerOptions GetJsonOptions()
     {
@@ -733,17 +811,14 @@ public class UnifiedSettingsService
 
     public void SetApplicationVersion()
     {
-        lock (_lock)
-        {
-            _root.Shared.ApplicationVersion = ClientFileSources.AssemblyVersion;
-            SaveSettings();
-        }
+        try { Set("ApplicationVersion", ClientFileSources.AssemblyVersion); }
+        catch (InvalidOperationException) { /* A version stamp can wait for the next start. */ }
     }
 
     public void ReloadSettings() => TryReloadSettings();
 
     /// <summary>
-    /// Re-reads the settings file so changes other VibeSkua processes saved are seen. On a read or parse error the
+    /// Re-reads the settings file so changes other Nachtua processes saved are seen. On a read or parse error the
     /// settings in memory are kept and false is returned: falling back to defaults here would let the next save
     /// write those defaults over the user's file. A missing file counts as success (memory is all there is).
     /// </summary>
@@ -766,6 +841,8 @@ public class UnifiedSettingsService
                 }
 
                 _root = loaded;
+                _seenFile = true;
+                RememberRoster();
                 if (CleanupDeprecatedKeys())
                 {
                     // The loaded values are good either way; a failed cleanup save is retried by the next save.
@@ -776,7 +853,7 @@ public class UnifiedSettingsService
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error reloading settings, kept the current ones: {ex.Message}");
+                Audit("Reload failed", ex);
                 return false;
             }
             finally

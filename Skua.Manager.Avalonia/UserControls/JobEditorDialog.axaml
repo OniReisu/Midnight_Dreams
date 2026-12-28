@@ -305,7 +305,7 @@
                                     <materialIcons:MaterialIcon Kind="BellOutline" Width="16" Height="16" Foreground="#5865F2" VerticalAlignment="Center" />
                                     <TextBlock Text="Discord Notifications" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center" />
                                 </StackPanel>
-                                <TextBlock Text="Uses your Discord Webhook configured in VibeSkua Client (Options -> Application -> Discord Webhook URL)."
+                                <TextBlock Text="Uses your Discord Webhook configured in Nachtua Client (Options -> Application -> Discord Webhook URL)."
                                            FontSize="10" Opacity="0.75" TextWrapping="Wrap" />
                                 <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
                                     <CheckBox IsChecked="{Binding NotifyOnStart}" Content="On Start" FontSize="11" Margin="0,0,14,0" />

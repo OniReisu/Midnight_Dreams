@@ -31,6 +31,14 @@ public sealed class SkuaStartupHandler : IDisposable
         (_optionsParsed, _options) = StartupOptions.Parse(Environment.GetCommandLineArgs());
     }
 
+    internal static string CurrentServer(IScriptInterface bot)
+    {
+        string? live = null;
+        try { live = bot.Flash.GetGameObject("objServerInfo.sName"); }
+        catch { /* Flash may be transitioning between worlds. */ }
+        return RecoveryServer.Name(live, bot.Servers.LastName);
+    }
+
     public void Execute()
     {
         _bot.Flash.FlashCall -= LoadGame;
@@ -161,13 +169,33 @@ public sealed class SkuaStartupHandler : IDisposable
                     try
                     {
                         var scriptLoader = Ioc.Default.GetRequiredService<ScriptLoaderViewModel>();
-                        if (!string.IsNullOrWhiteSpace(_options.ScriptOptionsStorage))
+                        var manager = scriptLoader.ScriptManager;
+                        if (_options.RecoverScript &&
+                            (!_bot.Player.Playing || manager.ScriptRunning || !File.Exists(_options.Script) ||
+                             !string.Equals(_bot.Player.Username, _options.Username, StringComparison.OrdinalIgnoreCase) ||
+                             !string.Equals(CurrentServer(_bot), _options.Server, StringComparison.OrdinalIgnoreCase) ||
+                             !string.Equals(manager.LoadedScript, _options.Script, StringComparison.OrdinalIgnoreCase)))
+                            return;
+                        var oldStorage = manager.OverrideStorage;
+                        var oldSilent = manager.SilentConfig;
+                        try
                         {
-                            scriptLoader.ScriptManager.OverrideStorage = _options.ScriptOptionsStorage;
-                            scriptLoader.ScriptManager.SilentConfig = true;
+                            if (!string.IsNullOrWhiteSpace(_options.ScriptOptionsStorage))
+                            {
+                                manager.OverrideStorage = _options.ScriptOptionsStorage;
+                                manager.SilentConfig = true;
+                            }
+                            scriptLoader.LoadScript(_options.Script);
+                            await scriptLoader.StartScriptAsync(_options.Script);
                         }
-                        scriptLoader.LoadScript(_options.Script);
-                        await scriptLoader.StartScriptAsync(_options.Script);
+                        finally
+                        {
+                            if (_options.RecoverScript)
+                            {
+                                manager.OverrideStorage = oldStorage;
+                                manager.SilentConfig = oldSilent;
+                            }
+                        }
                     }
                     catch { }
                 });
@@ -212,6 +240,7 @@ public sealed class SkuaStartupHandler : IDisposable
         public string? UseTheme { get; private set; }
         public string? GitHubToken { get; private set; }
         public bool ExitOnScriptStop { get; private set; }
+        public bool RecoverScript { get; private set; }
 
         public static (bool Parsed, StartupOptions Options) Parse(string[] args)
         {
@@ -246,6 +275,9 @@ public sealed class SkuaStartupHandler : IDisposable
                     case "-s":
                     case "--server":
                         options.Server = NextValue() ?? options.Server;
+                        break;
+                    case "--recover-script":
+                        options.RecoverScript = true;
                         break;
                     case "--run-script":
                         options.Script = NextValue();

@@ -59,6 +59,11 @@ internal class CoreBots
     {
         List<CBOOptionItemContainerViewModel> otherOptions = new()
         {
+            new((string)"Cooldown recovery", (DisplayOptionItemViewModelBase)new CBOBoolOptionItemViewModel(
+                "Full relog after a cooldown stall",
+                "Off reports suspected stalls. On disconnects this account, logs back in and restarts the running script. Limited to once per 15 minutes.",
+                "CooldownFullRelog", false)),
+
             new((string)"Boosters", new List<DisplayOptionItemViewModelBase>()
             {
                 new CBOBoolOptionItemViewModel("Use Gold Boosts when farming gold", "doGoldBoost"),

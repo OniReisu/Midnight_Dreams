@@ -95,14 +95,14 @@
             <!-- Left: Compact Toggles -->
             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12">
                 <Border Background="#10FFFFFF" CornerRadius="6" Padding="8,3"
-                        ToolTip.Tip="When checked, the Scheduler engine automatically turns on and begins evaluating scheduled tasks whenever VibeSkua Manager is launched.">
+                        ToolTip.Tip="When checked, the Scheduler engine automatically turns on and begins evaluating scheduled tasks whenever Nachtua Manager is launched.">
                     <CheckBox IsChecked="{Binding AutoStartWithManager}" Content="Auto-start with Manager" FontSize="11" Margin="0"
-                              ToolTip.Tip="When checked, the Scheduler engine automatically turns on and begins evaluating scheduled tasks whenever VibeSkua Manager is launched." />
+                              ToolTip.Tip="When checked, the Scheduler engine automatically turns on and begins evaluating scheduled tasks whenever Nachtua Manager is launched." />
                 </Border>
                 <Border Background="#10FFFFFF" CornerRadius="6" Padding="8,3"
-                        ToolTip.Tip="Automatically launches VibeSkua Manager minimized in the system tray when Windows starts so tasks can run unattended.">
+                        ToolTip.Tip="Automatically launches Nachtua Manager minimized in the system tray when Windows starts so tasks can run unattended.">
                     <CheckBox IsChecked="{Binding RunOnWindowsStartup}" Content="Run on Windows Boot (Tray)" FontSize="11" Margin="0"
-                              ToolTip.Tip="Automatically launches VibeSkua Manager minimized in the system tray when Windows starts so tasks can run unattended." />
+                              ToolTip.Tip="Automatically launches Nachtua Manager minimized in the system tray when Windows starts so tasks can run unattended." />
                 </Border>
                 <Border Background="#10FFFFFF" CornerRadius="6" Padding="6,2"
                         ToolTip.Tip="Select preferred clock format (12-hour AM/PM or 24-hour) across the task scheduler.">

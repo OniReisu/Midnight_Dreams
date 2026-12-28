@@ -52,7 +52,7 @@ internal static class Program
         }
         catch
         {
-            _singleInstanceWaitHandle = new EventWaitHandle(false, EventResetMode.AutoReset, "VibeSkua.Manager.SingleInstance.WakeEvent", out createdNew);
+            _singleInstanceWaitHandle = new EventWaitHandle(false, EventResetMode.AutoReset, "Nachtua.Manager.SingleInstance.WakeEvent", out createdNew);
         }
 
         if (!createdNew)

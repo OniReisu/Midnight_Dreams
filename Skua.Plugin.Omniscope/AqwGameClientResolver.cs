@@ -8,7 +8,7 @@ namespace Skua.Plugin.Omniscope;
 
 /// <summary>
 /// Resolves and downloads the latest AQW game client using the game-version API with the CDN probing fallback
-/// used by VibeSkua's FetchandDownloadGameFiles developer tool.
+/// used by Nachtua's FetchandDownloadGameFiles developer tool.
 /// </summary>
 internal static class AqwGameClientResolver
 {

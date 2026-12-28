@@ -91,6 +91,7 @@ public partial class ScriptServers : ObservableRecipient, IScriptServers
         // Flag first: the game's logout() sends our own "%xt%zm%cmd%1%logout%", which the packet handler sees mid-call.
         // Unflagged it reads as a kick and starts auto relogin, whose first step stops the running script.
         IsIntentionalLogout = true;
+        (Manager as ScriptManager)?.DisarmRecovery();
         Flash.CallGameFunction("logout");
         StrongReferenceMessenger.Default.Send<LogoutRequestedMessage, int>(new(), (int)MessageChannels.GameEvents);
         DisconnectToLogin();
@@ -511,6 +512,7 @@ public partial class ScriptServers : ObservableRecipient, IScriptServers
 
             Wait.ForTrue(() => Player.Playing && Flash.IsWorldLoaded, Options.LoginTimeout / 100);
             bool connected = Player.Playing;
+            if (connected) LastName = server.Name;
             ReloginLog(connected ? $"Relogin successful on {server.Name}." : $"Relogin failed on {server.Name}.");
             return connected;
         }
@@ -808,6 +810,7 @@ public partial class ScriptServers : ObservableRecipient, IScriptServers
 
                 if (Player.Playing && Flash.IsWorldLoaded)
                 {
+                    LastName = targetServer.Name;
                     ReloginLog($"Connected successfully to {targetServer.Name}. World loaded.");
                     return true;
                 }

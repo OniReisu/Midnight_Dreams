@@ -127,7 +127,7 @@ foreach ($Target in $Targets) {
 
     # 1. Copy Root Files from AppBin
     $RootAppFiles = @(
-        "VibeSkua.exe", "VibeSkua.dll", "VibeSkua.runtimeconfig.json", "VibeSkua.deps.json",
+        "Nachtua.exe", "Nachtua.dll", "Nachtua.runtimeconfig.json", "Nachtua.deps.json",
         "QuestData.json", "AdvancedSkills.json", "ScriptDates.json"
     )
     foreach ($file in $RootAppFiles) {
@@ -144,7 +144,7 @@ foreach ($Target in $Targets) {
     }
 
     # 2. Copy Root Files from ManagerBin
-    $RootManagerFiles = @("VibeSkua.Manager.exe", "VibeSkua.Manager.dll", "VibeSkua.Manager.runtimeconfig.json", "Velopack.dll")
+    $RootManagerFiles = @("Nachtua.Manager.exe", "Nachtua.Manager.dll", "Nachtua.Manager.runtimeconfig.json", "Velopack.dll")
     foreach ($file in $RootManagerFiles) {
         $src = Join-Path $ManagerBin $file
         if (Test-Path $src) {
@@ -160,7 +160,7 @@ foreach ($Target in $Targets) {
     Copy-Item -LiteralPath $SwfSource -Destination (Join-Path $Target "skua.swf") -Force
 
     # 4. Copy all DLLs and XMLs into Assemblies (excluding root DLLs)
-    $ExcludedDlls = @("VibeSkua.dll", "VibeSkua.Manager.dll", "Skua.dll", "Skua.Manager.dll")
+    $ExcludedDlls = @("Nachtua.dll", "Nachtua.Manager.dll", "Skua.dll", "Skua.Manager.dll")
     $ManagerDlls = Get-ChildItem -Path $ManagerBin -Filter "*.dll" -File
     foreach ($dll in $ManagerDlls) {
         if ($ExcludedDlls -notcontains $dll.Name) {
@@ -266,8 +266,8 @@ foreach ($Target in $Targets) {
 
     # 10. Clean up stray files from target root
     $AllowedRootFiles = @(
-        "VibeSkua.exe", "VibeSkua.dll", "VibeSkua.runtimeconfig.json", "VibeSkua.deps.json",
-        "VibeSkua.Manager.exe", "VibeSkua.Manager.dll", "VibeSkua.Manager.runtimeconfig.json", "VibeSkua.Manager.deps.json",
+        "Nachtua.exe", "Nachtua.dll", "Nachtua.runtimeconfig.json", "Nachtua.deps.json",
+        "Nachtua.Manager.exe", "Nachtua.Manager.dll", "Nachtua.Manager.runtimeconfig.json", "Nachtua.Manager.deps.json",
         "Velopack.dll", "skua.swf", "AdvancedSkills.json", "QuestData.json", "ScriptDates.json"
     )
 

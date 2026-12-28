@@ -118,7 +118,7 @@ public static class AccountConfig
     }
 
     /// <summary>
-    /// The account's CBO file the way VibeSkua's CoreBots options window loads it: from
+    /// The account's CBO file the way Nachtua's CoreBots options window loads it: from
     /// %APPDATA%\VibeSkua\options, else the legacy %APPDATA%\Skua\options copy.
     /// </summary>
     private static string? FindCboFile(string username)

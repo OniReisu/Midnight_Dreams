@@ -30,6 +30,9 @@ public class SettingsService : ISettingsService
 
     public void SetApplicationVersion() => _unifiedService.SetApplicationVersion();
 
+    public bool RemoveConfirmedAccounts(System.Collections.Generic.IEnumerable<string> names)
+        => _unifiedService.RemoveConfirmedAccounts(names);
+
     public void ReloadSettings() => _unifiedService.ReloadSettings();
 
     public bool TryReloadSettings() => _unifiedService.TryReloadSettings();

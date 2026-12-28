@@ -1,4 +1,4 @@
-name: Build VibeSkua
+name: Build Nachtua
 
 on:
   push:
@@ -57,8 +57,8 @@ jobs:
         shell: pwsh
         run: |
           ./BuildTools/package-build.ps1
-          $appPath = Join-Path $PWD "Build/VibeSkua.exe"
-          $managerPath = Join-Path $PWD "Build/VibeSkua.Manager.exe"
+          $appPath = Join-Path $PWD "Build/Nachtua.exe"
+          $managerPath = Join-Path $PWD "Build/Nachtua.Manager.exe"
           $swfPath = Join-Path $PWD "Build/skua.swf"
           $sourceSwfPath = Join-Path $PWD "Skua.AS3/skua/bin/skua.swf"
           $appSwfPath = Join-Path $PWD "Skua.App.Avalonia/bin/Release/net10.0-windows/skua.swf"
@@ -95,7 +95,7 @@ jobs:
       - name: Upload Windows test build
         uses: actions/upload-artifact@v4
         with:
-          name: VibeSkua-Avalonia12-Windows-x64-${{ github.sha }}
+          name: Nachtua-Avalonia12-Windows-x64-${{ github.sha }}
           path: Build/**
           if-no-files-found: error
           compression-level: 0

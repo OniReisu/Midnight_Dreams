@@ -80,12 +80,7 @@ public partial class App : Application
 
                 await getScripts.GetScriptsAsync(null, default);
 
-                ISettingsService settings = Ioc.Default.GetRequiredService<ISettingsService>();
-                if (settings.Get<bool>("CheckBotScriptsUpdates") && settings.Get<bool>("AutoUpdateBotScripts")
-                    && (getScripts.Missing > 0 || getScripts.Outdated > 0))
-                {
-                    await ScriptStartupUpdater.DownloadMissingAndOutdatedAsync(getScripts, Ioc.Default.GetRequiredService<IDialogService>());
-                }
+                // Load the AUQW script index for the updater UI; script downloads stay user-initiated.
             }
             catch { }
         });
@@ -97,6 +92,17 @@ public partial class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private RecoveryMonitor? _recovery;
+    private static void RecoveryLog(string text)
+    {
+        try
+        {
+            System.IO.File.AppendAllText(System.IO.Path.Combine(Skua.Core.Models.ClientFileSources.SkuaDIR,
+                "CrashRecovery.log"), $"{DateTimeOffset.Now:O} {text}{Environment.NewLine}");
+        }
+        catch (Exception error) { System.Diagnostics.Trace.WriteLine(error.GetType().Name); }
     }
 
     private void OnStartup(object? sender, ControlledApplicationLifetimeStartupEventArgs e)
@@ -112,7 +118,17 @@ public partial class App : Application
         }
 
         ISettingsService settings = Ioc.Default.GetRequiredService<ISettingsService>();
-        if (settings.Get("CheckClientUpdates", true))
+        if (OperatingSystem.IsWindows())
+        {
+            bool Enabled() => settings.Get("CrashOnlyRecovery", true);
+            var accounts = Ioc.Default.GetRequiredService<AccountManagerViewModel>();
+            _recovery = new RecoveryMonitor(SkuaExecutableLocator.ExecutablePath, Enabled,
+                async tab => await Dispatcher.UIThread.InvokeAsync(() =>
+                    _recovery != null && Enabled() && accounts.Recover(tab)), RecoveryLog);
+            _recovery.Start();
+        }
+
+        if (settings.Get("CheckClientUpdates", false))
             _ = Ioc.Default.GetRequiredService<ClientUpdatesViewModel>().Refresh();
 
         if (settings.Get("SchedulerAutoStart", true))
@@ -216,6 +232,8 @@ public partial class App : Application
 
     private async void OnDesktopExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
     {
+        _recovery?.Dispose();
+        _recovery = null;
         try
         {
             if (Ioc.Default.GetService<IThemeService>() is AvaloniaThemeService ats)
@@ -339,6 +357,8 @@ public partial class App : Application
 
     private async void TrayExit_Click(object? sender, EventArgs e)
     {
+        _recovery?.Dispose();
+        _recovery = null;
         LauncherViewModel launcher = Ioc.Default.GetRequiredService<LauncherViewModel>();
         // Wait for the clients to close themselves (or be killed) before the manager exits.
         await launcher.KillAllSkuaProcesses();

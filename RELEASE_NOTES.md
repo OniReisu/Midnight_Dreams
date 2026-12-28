@@ -1,13 +1,13 @@
-# VibeSkua v2.1.6
+# Nachtua v2.1.6
 
 ## What's New in 2.1.6
 
 ### Quick Account Launch (New Feature)
 Launch one account, several, or a whole account group straight from the client's tab bar.
 - **Searchable Multi-Account Picker**: Find accounts or account groups by name and launch them in one go, with batch progress and live status for each account.
-- **Tabs or New Windows**: Launch accounts into tabs, or into separate VibeSkua windows.
+- **Tabs or New Windows**: Launch accounts into tabs, or into separate Nachtua windows.
 - **Default Hotkey**: Open Quick Launch from anywhere with `Ctrl+Shift+L`.
-- **Duplicate Protection**: An account that is already logged in or launching (in any VibeSkua window, including manually logged-in tabs) is not launched a second time.
+- **Duplicate Protection**: An account that is already logged in or launching (in any Nachtua window, including manually logged-in tabs) is not launched a second time.
 - **Reliable Queueing**: Closing a tab or window finishes its queued launch, failed new-window launches can be retried, and a stuck "Launching" status clears when the window closes.
 
 ### Hotkey Editor
@@ -39,16 +39,16 @@ A live game intelligence plugin bundled with the client.
 
 **Full Changelog**: https://github.com/NinjaXz/VibeSkua/compare/v2.1.5...v2.1.6
 
-# VibeSkua v2.1.5
+# Nachtua v2.1.5
 
 ## What's New in 2.1.5
 
 ### ⏱️ Manager Task Scheduler (New Feature)
-A complete, built-in task automation and recurring job scheduler directly inside VibeSkua Manager.
+A complete, built-in task automation and recurring job scheduler directly inside Nachtua Manager.
 - **Flexible Scheduling Modes**: Run automated botting tasks with customizable minute/hour intervals, or at precise daily scheduled times.
 - **Multi-Account & Multi-Script Queueing**: Assign single accounts, multiple saved accounts, or account groups to execute an ordered queue of scripts sequentially.
 - **Client Restart Between Scripts**: Optional setting to cleanly terminate and relaunch the game client between scripts or accounts, eliminating memory bloat, stale cache, and memory leaks during multi-hour schedules.
-- **Windows Startup Integration**: Toggle option to automatically launch VibeSkua Manager and start the Task Scheduler on system boot so your schedules run uninterrupted.
+- **Windows Startup Integration**: Toggle option to automatically launch Nachtua Manager and start the Task Scheduler on system boot so your schedules run uninterrupted.
 - **12h / 24h Time Display & Next Run Countdowns**: Easily switch between 12-hour AM/PM and 24-hour military time formats across all scheduled jobs, with dynamic countdown timers showing exact time until the next scheduled trigger.
 - **Interactive Run History & Live Diagnostics**: View detailed execution history for each job run, including script status, account progression, exit codes, and a live output log reader styled to match your client theme.
 
@@ -63,7 +63,7 @@ An intelligent background monitoring system for the game client that keeps farmi
 - **Customizable Watchdog Options**: Configure timeout thresholds and toggle the watchdog on or off in Application Options, complete with detailed descriptive tooltips.
 
 ### 📱 Android Remote Controller
-Major updates and stability improvements for the VibeSkua Android Controller app (`skua-remote.apk`).
+Major updates and stability improvements for the Nachtua Android Controller app (`skua-remote.apk`).
 - **Robust Item Actions**: Fixed inventory/bank actions (equipping items, moving to bank, withdrawing to inventory) by accepting both item ID and item name seamlessly across remote endpoints.
 - **Enhanced Vault (Bag & Bank)**:
   - Fixed incomplete item loading in Bag and Bank tabs.
@@ -76,7 +76,7 @@ Major updates and stability improvements for the VibeSkua Android Controller app
 
 **Full Changelog**: https://github.com/NinjaXz/VibeSkua/compare/v2.1.4...v2.1.5
 
-# VibeSkua v2.1.4
+# Nachtua v2.1.4
 
 # Fix ButlerV5 hang and Auto-Relogin issues
 shoutout jonjon and lil peezer 🙏 rest in peace
@@ -88,7 +88,7 @@ shoutout jonjon and lil peezer 🙏 rest in peace
 
 **Full Changelog**: https://github.com/NinjaXz/VibeSkua/compare/v2.1.3...v2.1.4
 
-# VibeSkua: 2.1.3
+# Nachtua: 2.1.3
 
 ## New
 - **Calendar** (Tools & Helpers): daily and weekly reset countdowns plus the current AQW boosts

@@ -18,7 +18,7 @@ if (Test-Path -LiteralPath $BundledJava -PathType Leaf) {
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$TemporaryDirectory = Join-Path ([System.IO.Path]::GetTempPath()) "VibeSkua-FFDec-Java-$([Guid]::NewGuid().ToString('N'))"
+$TemporaryDirectory = Join-Path ([System.IO.Path]::GetTempPath()) "Nachtua-FFDec-Java-$([Guid]::NewGuid().ToString('N'))"
 $ArchivePath = Join-Path $TemporaryDirectory "temurin-jre.zip"
 $ExtractionDirectory = Join-Path $TemporaryDirectory "Extracted"
 
@@ -92,7 +92,7 @@ Java major version: $JavaMajorVersion
 Package: $($Package.name)
 SHA-256: $ActualHash
 Download: $($Package.link)
-"@ | Set-Content -LiteralPath (Join-Path $DestinationDirectory "VibeSkua-Runtime-Info.txt") -Encoding UTF8
+"@ | Set-Content -LiteralPath (Join-Path $DestinationDirectory "Nachtua-Runtime-Info.txt") -Encoding UTF8
 
     Write-Host "Bundled Java runtime ready: $BundledJava"
     Write-Host $VersionOutput

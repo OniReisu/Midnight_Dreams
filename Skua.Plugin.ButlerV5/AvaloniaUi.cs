@@ -28,13 +28,13 @@ internal static class AvaloniaUi
     {
         window.Background = Background;
         window.Classes.Add("skua");
-        // Use VibeSkua's own title bar instead of the OS one, like the client's other windows.
+        // Use Nachtua's own title bar instead of the OS one, like the client's other windows.
         window.WindowDecorations = WindowDecorations.BorderOnly;
         window.ExtendClientAreaToDecorationsHint = true;
         window.ExtendClientAreaTitleBarHeightHint = 32;
     }
 
-    /// <summary>Sets the window content under a VibeSkua title bar showing the window's title.</summary>
+    /// <summary>Sets the window content under a Nachtua title bar showing the window's title.</summary>
     public static void SetContent(Window window, Control content)
     {
         Grid root = new() { RowDefinitions = new RowDefinitions("Auto,*") };

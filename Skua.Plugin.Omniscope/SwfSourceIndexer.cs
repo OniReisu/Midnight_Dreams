@@ -101,7 +101,7 @@ internal static class SwfSourceIndexer
         }
 
         throw new FileNotFoundException(
-            $"VibeSkua's bundled Java 21 runtime is missing. Expected: {bundledJava}. Run package-build.ps1 to restore the portable runtime.",
+            $"Nachtua's bundled Java 21 runtime is missing. Expected: {bundledJava}. Run package-build.ps1 to restore the portable runtime.",
             bundledJava);
     }
 

@@ -1010,7 +1010,7 @@ public sealed class SchedulerService : ISchedulerService, IDisposable
                 jobVm.AddLog("Post-run action: Initiating PC shutdown (30s abort window)...");
                 if (OperatingSystem.IsWindows())
                 {
-                    Process.Start("shutdown.exe", "/s /t 30 /c \"VibeSkua: Scheduled task finished. Shutting down in 30 seconds.\"");
+                    Process.Start("shutdown.exe", "/s /t 30 /c \"Nachtua: Scheduled task finished. Shutting down in 30 seconds.\"");
                 }
             }
         }
@@ -1047,7 +1047,7 @@ public sealed class SchedulerService : ISchedulerService, IDisposable
                         timestamp = DateTime.UtcNow.ToString("o"),
                         footer = new
                         {
-                            text = "VibeSkua Manager"
+                            text = "Nachtua Manager"
                         }
                     }
                 }

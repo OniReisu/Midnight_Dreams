@@ -208,13 +208,13 @@ public class ApiClient {
                     try (Socket socket = new Socket()) {
                         socket.connect(new InetSocketAddress(host, port), 300);
                         String res = get("http://" + host + ":" + port + "/api/ping", 600);
-                        if (res.contains("VibeSkua") && found.compareAndSet(false, true)) {
+                        if (res.contains("Nachtua") && found.compareAndSet(false, true)) {
                             mainHandler.post(() -> onFoundCallback.onSuccess(host));
                         }
                     } catch (Exception ignored) {
                     } finally {
                         if (remaining.decrementAndGet() == 0 && !found.get()) {
-                            mainHandler.post(() -> onFoundCallback.onError(new Exception("No VibeSkua host found on " + baseSubnet + ".x")));
+                            mainHandler.post(() -> onFoundCallback.onError(new Exception("No Nachtua host found on " + baseSubnet + ".x")));
                         }
                     }
                 });

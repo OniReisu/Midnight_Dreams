@@ -365,75 +365,25 @@ public partial class GetScriptsService : ObservableObject, IGetScriptsService
             || !downloadUri.Host.Equals("raw.githubusercontent.com", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"Refusing to download '{info.FilePath}': its URL is not on raw.githubusercontent.com.");
 
-        string? localDir = Path.GetDirectoryName(info.LocalFile);
-        if (!string.IsNullOrEmpty(localDir) && !Directory.Exists(localDir))
-            Directory.CreateDirectory(localDir);
-
-        using HttpResponseMessage response = await ValidatedHttpExtensions.GetAsync(HttpClients.GitHubRaw, info.DownloadUrl, token);
-        byte[] scriptBytes = await response.Content.ReadAsByteArrayAsync(token);
-
-        // Write beside the target and move it in, so a script being started never reads a half-written file.
-        string temporaryFile = $"{info.LocalFile}.{Guid.NewGuid():N}.tmp";
-        try
-        {
-            await File.WriteAllBytesAsync(temporaryFile, scriptBytes, token);
-            File.Move(temporaryFile, info.LocalFile, true);
-        }
-        finally
-        {
-            try { File.Delete(temporaryFile); } catch { }
-        }
-
-        info.CachedDownloaded = true;
-        info.CachedLocalSize = scriptBytes.Length;
+        await ProtectedScripts.RunAsync(new[] { info }, "apply", token).ConfigureAwait(false);
+        info.CachedDownloaded = null;
+        info.CachedLocalSize = null;
     }
 
     public async Task<int> DownloadAllWhereAsync(
-        Func<ScriptInfo, bool> pred,
-        IProgress<string>? progress = null,
-        CancellationToken token = default)
+        Func<ScriptInfo, bool> pred, IProgress<string>? progress = null, CancellationToken token = default)
     {
-        List<ScriptInfo> toUpdate = _scripts.Where(pred).ToList();
-        if (toUpdate.Count == 0)
-            return 0;
-
-        int total = toUpdate.Count;
-        int completed = 0;
-        int failed = 0;
-
-        ParallelOptions parallelOptions = new()
+        var targets = _scripts.Where(pred).ToList();
+        if (targets.Count == 0) return 0;
+        progress?.Report($"Backing up and validating {targets.Count} scripts...");
+        var result = await ProtectedScripts.RunAsync(targets, "apply", token).ConfigureAwait(false);
+        foreach (var info in targets)
         {
-            MaxDegreeOfParallelism = 8,
-            CancellationToken = token
-        };
-
-        try
-        {
-            await Parallel.ForEachAsync(toUpdate, parallelOptions, async (s, ct) =>
-            {
-                try
-                {
-                    await DownloadScriptAsync(s, ct);
-                    int current = Interlocked.Increment(ref completed);
-                    progress?.Report($"Downloading ({current}/{total}): {s.Name}");
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    Interlocked.Increment(ref failed);
-                    progress?.Report($"Failed to download {s.Name}: {ex.Message}");
-                }
-            });
+            info.CachedDownloaded = null;
+            info.CachedLocalSize = null;
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-
-        return completed;
+        progress?.Report(result);
+        return targets.Count;
     }
 
     public async Task DeleteScriptAsync(ScriptInfo info)
@@ -686,23 +636,9 @@ public partial class GetScriptsService : ObservableObject, IGetScriptsService
             List<ScriptInfo> scripts = await GetScriptsInfo(true, token);
             List<ScriptInfo> scriptsToUpdate = scripts.Where(s => scriptChangedFiles.Contains(s.FilePath)).ToList();
 
-            int updated = 0;
-            foreach (ScriptInfo? script in scriptsToUpdate)
-            {
-                if (token.IsCancellationRequested)
-                    break;
-
-                try
-                {
-                    await DownloadScriptAsync(script);
-                    updated++;
-                    progress?.Report($"Updated {updated}/{scriptsToUpdate.Count}: {script.Name}");
-                }
-                catch (Exception ex)
-                {
-                    progress?.Report($"Failed to update {script.Name}: {ex.Message}");
-                }
-            }
+            int updated = scriptsToUpdate.Count;
+            if (updated > 0)
+                progress?.Report(await ProtectedScripts.RunAsync(scriptsToUpdate, "apply", token));
 
             await StoreCommitShaAsync(currentSha);
             progress?.Report($"Update complete. {updated} scripts updated.");

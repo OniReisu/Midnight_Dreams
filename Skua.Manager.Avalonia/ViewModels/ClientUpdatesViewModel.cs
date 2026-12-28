@@ -19,7 +19,7 @@ public partial class ClientUpdatesViewModel : BotControlViewModelBase
     public ClientUpdatesViewModel(IClientUpdateService updateService, IGetScriptsService scriptsService, IDialogService dialogService, ISettingsService settingsService)
         : base("Client Updates")
     {
-        StrongReferenceMessenger.Default.Register<ClientUpdatesViewModel, UpdateScriptsMessage>(this, ReceiveUpdateScriptsMessage);
+        // ScriptUpdaterViewModel owns the shared update/reset message.
         StrongReferenceMessenger.Default.Register<ClientUpdatesViewModel, CheckClientUpdateMessage>(this, CheckUpdate);
 
         _updateService = updateService;
@@ -36,17 +36,6 @@ public partial class ClientUpdatesViewModel : BotControlViewModelBase
 
         if (recipient.UpdateVisible && recipient._dialogService.ShowMessageBox($"New update available: {recipient.Latest}\r\nDo you want to download it?", "Update Available", true) == true)
             await recipient.Update();
-    }
-
-    private async void ReceiveUpdateScriptsMessage(ClientUpdatesViewModel recipient, UpdateScriptsMessage message)
-    {
-        if (message.Reset)
-        {
-            await recipient.ResetScripts(default);
-            return;
-        }
-
-        await recipient.UpdateScripts(default);
     }
 
     protected override void OnActivated()
@@ -96,10 +85,7 @@ public partial class ClientUpdatesViewModel : BotControlViewModelBase
             Latest = _updateService.LatestVersion;
             Status = UpdateVisible ? $"Update available: {Latest}" : "You have the latest version";
 
-            if (UpdateVisible
-                && _settingsService.Get("UseNightlyBuilds", false)
-                && _settingsService.Get("AutoUpdateNightlyBuilds", false))
-                await Update();
+            // Update checks never install automatically; the user must press Update.
         }
         catch
         {
@@ -150,16 +136,8 @@ public partial class ClientUpdatesViewModel : BotControlViewModelBase
         Status = "Resetting scripts...";
         try
         {
-            string skuaPath = ClientFileSources.SkuaScriptsDIR;
-            if (Directory.Exists(skuaPath))
-                Directory.Delete(skuaPath, true);
-
-            Directory.CreateDirectory(skuaPath);
-
-            if (File.Exists(ClientFileSources.SkuaScriptsCommitFile))
-                File.Delete(ClientFileSources.SkuaScriptsCommitFile);
-
-            await UpdateScriptsCore(token);
+            // Repair catalogue files only. Never delete the Scripts directory.
+            await UpdateScriptsCore(token, true);
         }
         catch (OperationCanceledException)
         {
@@ -194,14 +172,14 @@ public partial class ClientUpdatesViewModel : BotControlViewModelBase
         }
     }
 
-    private async Task UpdateScriptsCore(CancellationToken token)
+    private async Task UpdateScriptsCore(CancellationToken token, bool repair = false)
     {
         try
         {
             await _scriptsService.RefreshScriptsAsync(_progress, token);
-            int count = await Task.Run(async () => await _scriptsService.DownloadAllWhereAsync(s => !s.Downloaded || s.Outdated));
-            ProgressStatus = $"Downloaded {count} scripts.";
-            Status = "Scripts are up to date.";
+            var targets = await Task.Run(() => _scriptsService.Scripts.Where(s => repair || !s.Downloaded || s.Outdated).ToArray(), token);
+            ProgressStatus = "Verifying backup, patches and staged scripts...";
+            Status = await Skua.Core.Services.ProtectedScripts.RunAsync(targets, repair ? "reset" : "apply", token);
         }
         catch (OperationCanceledException)
         {

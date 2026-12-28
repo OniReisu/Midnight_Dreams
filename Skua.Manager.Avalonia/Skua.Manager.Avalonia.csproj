@@ -8,12 +8,13 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);obj_run\**</DefaultItemExcludes>
     <ApplicationIcon>../Skua.Shared.Avalonia/Assets/SkuaIcon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <AssemblyName>VibeSkua.Manager</AssemblyName>
-    <AssemblyTitle>VibeSkua Manager</AssemblyTitle>
+    <AssemblyName>Nachtua.Manager</AssemblyName>
+    <AssemblyTitle>Nachtua Manager</AssemblyTitle>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="../Shared/NachtuaJoeCycle.cs" Link="Services/NachtuaJoeCycle.cs" />
     <PackageReference Include="Velopack" />
     <AvaloniaResource Include="Assets/**" />
   </ItemGroup>

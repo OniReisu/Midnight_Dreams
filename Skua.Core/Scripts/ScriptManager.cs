@@ -110,6 +110,7 @@ public partial class ScriptManager : ObservableObject, IScriptManager, IDisposab
                 return _pauseTransition;
             }
 
+            DisarmRecovery();
             changed = !_scriptPaused;
             Skills.Pause();
             ScriptPauseEvent.Reset();
@@ -152,6 +153,7 @@ public partial class ScriptManager : ObservableObject, IScriptManager, IDisposab
         lock (_pauseLock)
         {
             _pauseStopping = true;
+            DisarmRecovery();
             _pauseRequested = true;
             pending = _pauseTransition;
         }
@@ -172,6 +174,7 @@ public partial class ScriptManager : ObservableObject, IScriptManager, IDisposab
         lock (_pauseLock)
         {
             _pauseStopping = stopping;
+            if (stopping) DisarmRecovery();
             _pauseRequested = false;
             _scriptPaused = false;
             Skills.Resume();
@@ -186,7 +189,7 @@ public partial class ScriptManager : ObservableObject, IScriptManager, IDisposab
     [ObservableProperty]
     private string _compiledScript = string.Empty;
 
-    private string? GetScriptCorrelationId()
+    internal string? GetScriptCorrelationId()
     {
         lock (_threadLock)
         {
@@ -196,6 +199,48 @@ public partial class ScriptManager : ObservableObject, IScriptManager, IDisposab
 
     public IScriptOptionContainer? Config { get; set; }
 
+    // LoadedScript can change while a different script is executing.
+    private string? RunningPath { get; set; }
+    internal bool CanResumeCooldownRun => ScriptRunning && !ScriptPaused && !ShouldExit &&
+        RunningPath != null && string.Equals(RunningPath, LoadedScript, StringComparison.OrdinalIgnoreCase);
+    private string? _recoveryId;
+    private static string RecoveryMarker => Path.Combine(Path.GetTempPath(), "VibeSkuaTabs", $"{Environment.ProcessId}.recovery");
+
+    internal void DisarmRecovery()
+    {
+        lock (_pauseLock)
+        {
+            if (_recoveryId == null) return;
+            try { File.Delete(RecoveryMarker); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Trace.WriteLine($"Recovery marker removal failed: {ex.Message}");
+            }
+            _recoveryId = null;
+        }
+    }
+
+    public (string? Id, string? Path, string? Storage) RecoverySnapshot(bool connected)
+    {
+        lock (_pauseLock)
+        {
+            if (!connected || _pauseStopping || _pauseRequested || _scriptPaused ||
+                RunningPath == null || ShouldExit)
+            {
+                DisarmRecovery();
+                return default;
+            }
+
+            if (_recoveryId == null)
+            {
+                string id = Guid.NewGuid().ToString("N");
+                try { File.WriteAllText(RecoveryMarker, id); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return default; }
+                _recoveryId = id;
+            }
+            return (_recoveryId, RunningPath, RunningConfig?.Storage);
+        }
+    }
     public IScriptOptionContainer? RunningConfig { get; private set; }
 
     public string? OverrideStorage { get; set; }
@@ -234,12 +279,13 @@ public partial class ScriptManager : ObservableObject, IScriptManager, IDisposab
 
         try
         {
+            string runPath = Path.GetFullPath(LoadedScript);
             await StopAutoForScriptAsync();
 
             UnloadPreviousScript();
 
-            string scriptContent = File.ReadAllText(LoadedScript);
-            object? script = await Task.Run(() => Compile(scriptContent));
+            string scriptContent = File.ReadAllText(runPath);
+            object? script = await Task.Run(() => Compile(scriptContent, runPath));
 
             // Use this start's own container throughout: Config is shared and another configuration task (e.g. the
             // Army Queue) can replace it while this start awaits.
@@ -327,6 +373,11 @@ public partial class ScriptManager : ObservableObject, IScriptManager, IDisposab
                 }
                 finally
                 {
+                    lock (_pauseLock)
+                    {
+                        RunningPath = null;
+                        DisarmRecovery();
+                    }
                     bool shouldSendStoppingMessage;
                     lock (_stateLock)
                     {
@@ -399,6 +450,7 @@ public partial class ScriptManager : ObservableObject, IScriptManager, IDisposab
 
             lock (_threadLock)
             {
+                lock (_pauseLock) RunningPath = runPath;
                 _currentScriptThread = scriptThread;
                 scriptThread.Start();
             }
@@ -411,6 +463,7 @@ public partial class ScriptManager : ObservableObject, IScriptManager, IDisposab
             ResetPauseState(stopping: true);
             lock (_threadLock)
             {
+                RunningPath = null;
                 ScriptRunning = false;
                 _scriptRunId = null;
             }
@@ -508,7 +561,9 @@ public partial class ScriptManager : ObservableObject, IScriptManager, IDisposab
     }
 
     [RequiresUnreferencedCode("This method may require code that cannot be statically analyzed for trimming. Use with caution.")]
-    public object? Compile(string source)
+    public object? Compile(string source) => Compile(source, LoadedScript);
+
+    private object? Compile(string source, string sourcePath)
     {
         string? scriptCorrelationId;
         lock (_threadLock)
@@ -532,7 +587,7 @@ public partial class ScriptManager : ObservableObject, IScriptManager, IDisposab
         }
 
         HashSet<string> references = GetReferences();
-        string final = ProcessSources(source, ref references);
+        string final = ProcessSources(source, sourcePath, ref references);
 
         // Debug: Check if final source is empty or contains no classes (disabled for performance)
 #if DEBUG_VERBOSE
@@ -542,13 +597,13 @@ public partial class ScriptManager : ObservableObject, IScriptManager, IDisposab
         // Check if the processed source contains any class definitions
         if (string.IsNullOrWhiteSpace(final))
         {
-            throw new ScriptCompileException($"Script file '{LoadedScript}' is empty after processing includes and references.", final);
+            throw new ScriptCompileException($"Script file '{sourcePath}' is empty after processing includes and references.", final);
         }
 
         // Use regex to check for class definitions more robustly
         if (!_accessibilityRegex.IsMatch(final))
         {
-            throw new ScriptCompileException($"Script file '{LoadedScript}' contains no class definitions after processing includes and references. Scripts must contain at least one class.", final);
+            throw new ScriptCompileException($"Script file '{sourcePath}' contains no class definitions after processing includes and references. Scripts must contain at least one class.", final);
         }
 
         ConcurrentDictionary<string, string> sourceCache = new(StringComparer.OrdinalIgnoreCase);
@@ -578,7 +633,7 @@ public partial class ScriptManager : ObservableObject, IScriptManager, IDisposab
             _includedFilesLock.ExitReadLock();
         }
         CompiledScript = final;
-        string scriptName = Path.GetFileNameWithoutExtension(LoadedScript);
+        string scriptName = Path.GetFileNameWithoutExtension(sourcePath);
 
         Compiler compiler = Ioc.Default.GetRequiredService<Compiler>();
         compiler.AllowReferencesInCode = true;
@@ -624,7 +679,7 @@ public partial class ScriptManager : ObservableObject, IScriptManager, IDisposab
         return references;
     }
 
-    private string ProcessSources(string source, ref HashSet<string> references)
+    private string ProcessSources(string source, string sourcePath, ref HashSet<string> references)
     {
         List<string> filesToInclude = new();
         StringBuilder sb = new(source.Length);
@@ -644,13 +699,13 @@ public partial class ScriptManager : ObservableObject, IScriptManager, IDisposab
                         switch (cmd)
                         {
                             case "ref":
-                                string? local = ResolveImport(LoadedScript, parts[1]);
+                                string? local = ResolveImport(sourcePath, parts[1]);
                                 if (local is not null)
                                     references.Add(local);
                                 break;
 
                             case "include":
-                                string? localSource = ResolveImport(LoadedScript, parts[1]);
+                                string? localSource = ResolveImport(sourcePath, parts[1]);
                                 if (localSource is not null)
                                     filesToInclude.Add(localSource);
                                 break;
