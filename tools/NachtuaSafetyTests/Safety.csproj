@@ -5,10 +5,11 @@
     <NuGetAudit>false</NuGetAudit><RestoreSources>$(MSBuildProjectDirectory)</RestoreSources>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="obj-metal.tmp" />
+    
     <Compile Include="../../Skua.Core/Services/ProtectedScripts.cs" />
     <Reference Include="Skua.Core.Models" HintPath="../../Skua.Core.Models/bin/Release/net10.0/Skua.Core.Models.dll" />
     <Reference Include="Newtonsoft.Json" HintPath="$(MSBuildSDKsPath)/../Newtonsoft.Json.dll" />
     <Compile Include="../../Skua.Core/Scripts/CooldownWatch.cs" />
   </ItemGroup>
 </Project>
+

@@ -674,9 +674,19 @@ public class UnifiedSettingsService
     /// Reads and normalizes the settings file; null when it holds no settings object. Throws on a read or parse
     /// error. Call with the file mutex held.
     /// </summary>
+    private static T RetryFileAccess<T>(Func<T> action)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try { return action(); }
+            catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && attempt < 10)
+            { System.Threading.Thread.Sleep(100); }
+        }
+    }
+
     private SettingsRoot? ReadSettingsFile()
     {
-        string json = File.ReadAllText(ClientFileSources.SkuaSettingsDIR);
+        string json = RetryFileAccess(() => File.ReadAllText(ClientFileSources.SkuaSettingsDIR));
         SettingsRoot? loaded = JsonSerializer.Deserialize<SettingsRoot>(json, GetJsonOptions());
         if (loaded == null)
             return null;
@@ -710,7 +720,7 @@ public class UnifiedSettingsService
             File.WriteAllText(tempFile, json);
 
             // Replace the destination directly so a failed write does not delete the last good settings file.
-            File.Move(tempFile, ClientFileSources.SkuaSettingsDIR, overwrite: true);
+            RetryFileAccess(() => { File.Move(tempFile, ClientFileSources.SkuaSettingsDIR, overwrite: true); return true; });
             _seenFile = true;
 
             // Signal cross-process settings change event

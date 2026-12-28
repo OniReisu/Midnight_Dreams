@@ -2,6 +2,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using CommunityToolkit.Mvvm.Messaging;
 using Skua.App.Avalonia.ViewModels;
+using Skua.Shared.Avalonia.Services;
 using Skua.Shared.Avalonia.ViewModels;
 using Skua.Core.Interfaces;
 using Skua.Core.Messaging;
@@ -169,35 +170,57 @@ public sealed class SkuaStartupHandler : IDisposable
                     try
                     {
                         var scriptLoader = Ioc.Default.GetRequiredService<ScriptLoaderViewModel>();
-                        var manager = scriptLoader.ScriptManager;
+                        IScriptManager scriptManager = scriptLoader.ScriptManager;
+                        
                         if (_options.RecoverScript &&
-                            (!_bot.Player.Playing || manager.ScriptRunning || !File.Exists(_options.Script) ||
+                            (!_bot.Player.Playing || scriptManager.ScriptRunning || !File.Exists(_options.Script) ||
                              !string.Equals(_bot.Player.Username, _options.Username, StringComparison.OrdinalIgnoreCase) ||
                              !string.Equals(CurrentServer(_bot), _options.Server, StringComparison.OrdinalIgnoreCase) ||
-                             !string.Equals(manager.LoadedScript, _options.Script, StringComparison.OrdinalIgnoreCase)))
+                             !string.Equals(scriptManager.LoadedScript, _options.Script, StringComparison.OrdinalIgnoreCase)))
                             return;
-                        var oldStorage = manager.OverrideStorage;
-                        var oldSilent = manager.SilentConfig;
+                        var oldStorage = scriptManager.OverrideStorage;
+                        // Loaded first: loading another script drops the options chosen for the one before it.
+                        scriptLoader.LoadScript(_options.Script);
+                        // Silent options apply to this launched start only, not to scripts the user starts later.
+                        bool previousSilentConfig = scriptManager.SilentConfig;
+                        if (!string.IsNullOrWhiteSpace(_options.ScriptOptionsStorage))
+                        {
+                            if (ScriptOptionProfiles.IsValidStorage(_options.ScriptOptionsStorage))
+                                scriptManager.OverrideStorage = _options.ScriptOptionsStorage;
+                            else
+                                Ioc.Default.GetService<ILogService>()?.ScriptLog($"[Options] \"{_options.ScriptOptionsStorage}\" is not a valid options storage; ignored.");
+                        }
+                        else if (_options.ScriptOptionsProfile is not null)
+                        {
+                            // The Manager picked the options profile: this start uses it, and the Script Loader
+                            // remembers it as the account's profile for the script.
+                            string? storage = ScriptOptionProfiles.Resolve(_options.Script, _options.ScriptOptionsProfile, out string? problem);
+                            if (problem is not null)
+                                Ioc.Default.GetService<ILogService>()?.ScriptLog($"[Options] {problem}");
+                            scriptLoader.UseProfileForNextStart(_options.Script, storage, remember: problem is null);
+                        }
+                        // A queue's own options storage has always implied silent options.
+                        if (_options.SilentConfig || !string.IsNullOrWhiteSpace(_options.ScriptOptionsStorage))
+                            scriptManager.SilentConfig = true;
                         try
                         {
-                            if (!string.IsNullOrWhiteSpace(_options.ScriptOptionsStorage))
-                            {
-                                manager.OverrideStorage = _options.ScriptOptionsStorage;
-                                manager.SilentConfig = true;
-                            }
-                            scriptLoader.LoadScript(_options.Script);
+                            // Returns once the start has passed its options step
                             await scriptLoader.StartScriptAsync(_options.Script);
                         }
                         finally
                         {
-                            if (_options.RecoverScript)
-                            {
-                                manager.OverrideStorage = oldStorage;
-                                manager.SilentConfig = oldSilent;
-                            }
+                            scriptManager.SilentConfig = previousSilentConfig;
+                            if (_options.RecoverScript) scriptManager.OverrideStorage = oldStorage;
                         }
                     }
-                    catch { }
+                    catch (Exception ex)
+                    {
+                        // Shown in the Script log too: the Manager launched this client to run the script, and
+                        // nothing else tells the user why it did not start.
+                        string message = $"Failed to start startup script {Path.GetFileName(_options.Script)}: {ex.Message}";
+                        System.Diagnostics.Trace.WriteLine(message);
+                        Ioc.Default.GetService<ILogService>()?.ScriptLog($"[Startup] {message}");
+                    }
                 });
             }
             else if (!string.IsNullOrWhiteSpace(_options.LoadScript))
@@ -236,6 +259,8 @@ public sealed class SkuaStartupHandler : IDisposable
         public string? Script { get; private set; }
         public string? RunPlaylist { get; private set; }
         public string? ScriptOptionsStorage { get; private set; }
+        public string? ScriptOptionsProfile { get; private set; }
+        public bool SilentConfig { get; private set; }
         public string? LoadScript { get; private set; }
         public string? UseTheme { get; private set; }
         public string? GitHubToken { get; private set; }
@@ -287,6 +312,12 @@ public sealed class SkuaStartupHandler : IDisposable
                         break;
                     case "--script-options-storage":
                         options.ScriptOptionsStorage = NextValue();
+                        break;
+                    case ScriptOptionProfiles.LaunchArgument:
+                        options.ScriptOptionsProfile = NextValue();
+                        break;
+                    case "--silent-config":
+                        options.SilentConfig = true;
                         break;
                     case "--load-script":
                         options.LoadScript = NextValue();
