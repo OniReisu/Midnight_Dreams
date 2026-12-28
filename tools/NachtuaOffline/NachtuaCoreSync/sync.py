@@ -90,11 +90,14 @@ def merge(git, work, base, local, new, key):
     if b"\r\n" in local: out=out.replace(b"\n",b"\r\n")
     return (b"\xef\xbb\xbf" if local.startswith(b"\xef\xbb\xbf") else b"")+out
 
+SHARED = ("NachtRoster.cs","NachtClassCodes.cs","NachtArmyLive.cs","NachtFarmBuffs.cs","NachtsUltras/NachtuaJoeCycle.cs")
 def check_tree(tree):
     # No include in the opt-in closure may escape to the stock tree.
     for k,v in tree.items():
         for dep in re.findall(r"(?im)^[ \t]*//cs_include[ \t]+([^\r\n]+)",v.decode("utf-8-sig")):
             dep=dep.strip().replace("\\","/").casefold()
+            if dep in {"scripts/"+k.casefold() for k in SHARED} and dep[8:] in {k.casefold() for k in tree}:
+                continue
             if not dep.startswith(("scripts/nachtborn/","scripts/army/","scripts/nachtuacore/")) or ".." in dep.split("/"):
                 raise Review(f"Non-private dependency in {k}: {dep}")
 
@@ -110,6 +113,9 @@ def validate(home,work,tree):
     tool=home/"validator"
     env=dict(os.environ, DOTNET_NOLOGO="1",DOTNET_CLI_TELEMETRY_OPTOUT="1",DOTNET_PROCESSOR_COUNT="2", KEZEROTH_ONLY="0")
     cmd=[str(sdk/"dotnet.exe"),str(tool/"Offline.dll"),str(tool),str(stage),"unused",str(assemblies),str(sdk),"load"]
+    entries=work/"entries.json"
+    entries.write_text(json.dumps([k for k in tree if k.startswith("Nachtborn/") or k in ("Army/ArmyAssist.cs","Army/ArmyCoordinator.cs")]))
+    env["NACHT_UPDATE_ENTRIES"]=str(entries)
     run=subprocess.run(cmd,cwd=work,env=env,capture_output=True,timeout=240)
     log=run.stdout+run.stderr
     (work/"validation.txt").write_bytes(log)
@@ -145,6 +151,7 @@ class Sync:
     def tree(self):
         files=list((self.root/"Nachtborn").rglob("*.cs"))+list((self.root/PRIVATE).rglob("*.cs"))
         files.extend(self.root/"Army"/f for f in ("ArmyAssist.cs","ArmyCoordinator.cs"))
+        files.extend(self.root/f for f in SHARED if (self.root/f).is_file())
         return {p.relative_to(self.root).as_posix():p.read_bytes() for p in files}
 
     def basefiles(self):

@@ -49,4 +49,18 @@ class SafeTests(unittest.TestCase):
         with self.assertRaises(Review):su.publish(self.home,self.root,before,after,{},lambda:None,lambda:None)
     def test_guard(self):
         with self.assertRaises(Review):su.protect(b'// Nacht patch: clear the AFK flag',b'unknown')
+
+    
+class PrivateClosureTests(unittest.TestCase):
+    def test_only_known_shared_files_are_allowed(self):
+        from sync import check_tree, SHARED
+        for name in SHARED:
+            entry = {"NachtuaCore/test.cs": ("//cs_include Scripts/"+name).encode()}
+            with self.assertRaises(Review):
+                check_tree(entry)
+            check_tree({**entry, name:b""})
+        for name in ("CoreBots.cs", "CoreStory.cs", "NachtuaCore/../CoreBots.cs", "Other.cs"):
+            with self.assertRaises(Review):
+                check_tree({"NachtuaCore/test.cs": ("//cs_include Scripts/"+name).encode(), name:b""})
 if __name__=='__main__':unittest.main()
+
