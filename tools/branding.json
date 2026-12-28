@@ -75,6 +75,7 @@
     "rebrand.py",
     "tools/NachtuaOffline/",
     "Skua.Tests/",
-    "NACHTUA.md"
+    "NACHTUA.md", "NACHTUA-RELEASE.md"
   ]
 }
+

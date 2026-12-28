@@ -940,7 +940,7 @@ public class UnifiedSettingsService
     {
         try
         {
-            if (!_fileMutex.WaitOne(TimeSpan.FromSeconds(15))) throw new IOException("Settings lock timed out.");
+            if (!_fileMutex.WaitOne(TimeSpan.FromSeconds(15))) throw new InvalidOperationException("Settings lock timed out.");
         }
         catch (AbandonedMutexException)
         {
@@ -953,3 +953,4 @@ public class UnifiedSettingsService
         _fileMutex?.Dispose();
     }
 }
+
